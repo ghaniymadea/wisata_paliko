@@ -10,13 +10,13 @@ class MotionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 520),
-    curve: Curves.easeOutCubic,
+    duration: const Duration(milliseconds: 680),
+    curve: Curves.easeOutQuart,
     child: child,
     builder: (context, progress, child) => Opacity(
       opacity: progress,
       child: Transform.translate(
-        offset: Offset(0, 14 * (1 - progress)),
+        offset: Offset(0, 10 * (1 - progress)),
         child: Motion.only(child: child!),
       ),
     ),
