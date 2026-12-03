@@ -882,6 +882,7 @@ grant select (id, id_role, id_kecamatan_asal, username, nama, email, foto_profil
 grant select (id, username, nama, foto_profil) on public.users to anon;
 grant update (username, nama, foto_profil, id_kecamatan_asal) on public.users to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.toggle_bookmark(uuid) to authenticated;
 grant execute on function public.toggle_vote_tips(uuid) to authenticated;
 grant execute on function public.add_spot_to_collection(uuid, uuid, text) to authenticated;

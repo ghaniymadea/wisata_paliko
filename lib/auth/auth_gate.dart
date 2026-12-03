@@ -7,11 +7,13 @@ class SupabaseAuthGate extends StatelessWidget {
   const SupabaseAuthGate({
     required this.configured,
     required this.authenticatedBuilder,
+    required this.guestBuilder,
     super.key,
   });
 
   final bool configured;
   final WidgetBuilder authenticatedBuilder;
+  final WidgetBuilder guestBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +29,7 @@ class SupabaseAuthGate extends StatelessWidget {
           );
         }
         final user = Supabase.instance.client.auth.currentUser;
-        if (user == null) return const SignInPage();
+        if (user == null) return guestBuilder(context);
         return KeyedSubtree(
           key: ValueKey(user.id),
           child: authenticatedBuilder(context),
@@ -48,7 +50,14 @@ class SupabaseSetupPage extends StatelessWidget {
 }
 
 class SignInPage extends StatefulWidget {
-  const SignInPage({super.key});
+  const SignInPage({
+    this.startInSignUp = false,
+    this.closeAfterAuthentication = false,
+    super.key,
+  });
+
+  final bool startInSignUp;
+  final bool closeAfterAuthentication;
 
   @override
   State<SignInPage> createState() => _SignInPageState();
@@ -74,11 +83,18 @@ class _SignInPageState extends State<SignInPage>
   @override
   void initState() {
     super.initState();
+    _isSignUp = widget.startInSignUp;
     _modeTransitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
       value: 1,
     );
+  }
+
+  void _closeAfterAuthentication() {
+    if (widget.closeAfterAuthentication && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _switchAuthMode(bool signUp) async {
@@ -134,6 +150,10 @@ class _SignInPageState extends State<SignInPage>
           type: OtpType.signup,
         );
         if (response.session != null && mounted) {
+          if (widget.closeAfterAuthentication) {
+            Navigator.of(context).pop();
+            return;
+          }
           setState(() {
             _awaitingOtp = false;
             _notice = null;
@@ -147,7 +167,9 @@ class _SignInPageState extends State<SignInPage>
           password: _password.text,
           data: {'nama': _name.text.trim(), 'username': _username.text.trim()},
         );
-        if (response.session == null && mounted) {
+        if (response.session != null) {
+          _closeAfterAuthentication();
+        } else if (mounted) {
           setState(() {
             _awaitingOtp = true;
             _noticeIsSuccess = true;
@@ -159,6 +181,7 @@ class _SignInPageState extends State<SignInPage>
           email: _email.text.trim(),
           password: _password.text,
         );
+        _closeAfterAuthentication();
       }
     } on AuthException catch (error) {
       if (mounted) {

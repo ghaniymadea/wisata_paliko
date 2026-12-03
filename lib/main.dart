@@ -181,10 +181,13 @@ Future<void> _openStoryViewer(
   List<Story> stories,
   ExplorerRepository repository,
 ) async {
-  try {
-    await repository.recordStoryView(story.id);
-  } on Exception {
-    // Gagal mencatat view tidak boleh menghalangi pengguna melihat cerita.
+  final canRecordViews = Supabase.instance.client.auth.currentUser != null;
+  if (canRecordViews) {
+    try {
+      await repository.recordStoryView(story.id);
+    } on Exception {
+      // Gagal mencatat view tidak boleh menghalangi pengguna melihat cerita.
+    }
   }
   if (!context.mounted) return;
   final storyIndex = stories.indexWhere((item) => item.id == story.id);
@@ -201,6 +204,7 @@ Future<void> _openStoryViewer(
           stories: storyQueue,
           initialIndex: initialIndex,
           repository: repository,
+          recordViews: canRecordViews,
         ),
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(
@@ -223,11 +227,13 @@ class _InstagramStoryViewer extends StatefulWidget {
     required this.stories,
     required this.initialIndex,
     required this.repository,
+    required this.recordViews,
   });
 
   final List<Story> stories;
   final int initialIndex;
   final ExplorerRepository repository;
+  final bool recordViews;
 
   @override
   State<_InstagramStoryViewer> createState() => _InstagramStoryViewerState();
@@ -293,6 +299,7 @@ class _InstagramStoryViewerState extends State<_InstagramStoryViewer>
   }
 
   void _recordCurrentStory() {
+    if (!widget.recordViews) return;
     if (!_recordedStoryIds.add(_story.id)) return;
     unawaited(_recordStoryView(_story.id));
   }
@@ -700,6 +707,10 @@ class _SplashScreenState extends State<SplashScreen>
           configured: widget.configured,
           authenticatedBuilder: (context) =>
               ExplorerShell(onThemeModeChanged: widget.onThemeModeChanged),
+          guestBuilder: (context) => ExplorerShell(
+            onThemeModeChanged: widget.onThemeModeChanged,
+            isGuest: true,
+          ),
         ),
         transitionsBuilder: (_, animation, _, child) {
           final curved = CurvedAnimation(
@@ -2048,9 +2059,14 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
 }
 
 class ExplorerShell extends StatefulWidget {
-  const ExplorerShell({required this.onThemeModeChanged, super.key});
+  const ExplorerShell({
+    required this.onThemeModeChanged,
+    this.isGuest = false,
+    super.key,
+  });
 
   final ValueChanged<ThemeMode> onThemeModeChanged;
+  final bool isGuest;
 
   @override
   State<ExplorerShell> createState() => _ExplorerShellState();
@@ -2116,6 +2132,17 @@ class _ExplorerShellState extends State<ExplorerShell>
     super.dispose();
   }
 
+  void _requestRegistration({bool startInSignUp = true}) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SignInPage(
+          startInSignUp: startInSignUp,
+          closeAfterAuthentication: true,
+        ),
+      ),
+    );
+  }
+
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2163,20 +2190,31 @@ class _ExplorerShellState extends State<ExplorerShell>
     });
     try {
       final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) {
+      if (user == null && !widget.isGuest) {
         throw const AuthException(
           'Sesi login sudah berakhir. Silakan masuk kembali.',
         );
       }
-      final userId = user.id;
-      final profile = await _repository.getMyProfile();
-      final role = appRoleFromJson(asJsonMap(profile['roles']));
+      final userId = user?.id;
+      final profile = userId == null ? null : await _repository.getMyProfile();
+      final role = profile == null
+          ? AppRole.penjelajah
+          : appRoleFromJson(asJsonMap(profile['roles']));
       final results = await Future.wait<dynamic>([
         _repository.getApprovedSpots(),
-        _repository.getBookmarkedSpotIds(userId),
+        if (userId != null)
+          _repository.getBookmarkedSpotIds(userId)
+        else
+          Future<Set<String>>.value(<String>{}),
         _repository.getActiveStories(),
-        _repository.getMyCollections(),
-        _repository.getPublicCollections(),
+        if (userId != null)
+          _repository.getMyCollections()
+        else
+          Future<List<TravelCollection>>.value(<TravelCollection>[]),
+        if (userId != null)
+          _repository.getPublicCollections()
+        else
+          Future<List<TravelCollection>>.value(<TravelCollection>[]),
         _repository.getCategories(),
         _repository.getDistricts(),
       ]);
@@ -2211,6 +2249,10 @@ class _ExplorerShellState extends State<ExplorerShell>
   }
 
   Future<bool> _toggleSaved(Spot spot) async {
+    if (widget.isGuest) {
+      _requestRegistration();
+      return false;
+    }
     try {
       final saved = await _repository.toggleBookmark(spot.id);
       if (!mounted) return false;
@@ -2229,6 +2271,10 @@ class _ExplorerShellState extends State<ExplorerShell>
   }
 
   Future<void> _toggleLike(Spot spot) async {
+    if (widget.isGuest) {
+      _requestRegistration();
+      return;
+    }
     try {
       await _repository.toggleSpotLike(spot.id);
       await _loadData();
@@ -2255,6 +2301,8 @@ class _ExplorerShellState extends State<ExplorerShell>
           spot: spot,
           isSaved: _saved.contains(spot.id),
           role: _role,
+          isGuest: widget.isGuest,
+          onRequestRegistration: _requestRegistration,
           onSave: () => _toggleSaved(spot),
           repository: _repository,
           onCollectionChanged: _refreshCollections,
@@ -2265,6 +2313,10 @@ class _ExplorerShellState extends State<ExplorerShell>
   }
 
   Future<void> _createStoryFromFeed() async {
+    if (widget.isGuest) {
+      _requestRegistration();
+      return;
+    }
     if (_spots.isEmpty) {
       _showMessage(context, 'Belum ada spot yang bisa dipilih untuk cerita.');
       return;
@@ -2740,28 +2792,47 @@ class _ExplorerShellState extends State<ExplorerShell>
         districts: _districts,
         stories: _stories,
         saved: _saved,
+        canAddStory: !widget.isGuest,
         onSave: _toggleSaved,
         onLike: _toggleLike,
-        onShare: (spot) => _shareSpot(context, spot, repository: _repository),
+        onShare: (spot) {
+          if (widget.isGuest) {
+            _requestRegistration();
+            return;
+          }
+          _shareSpot(context, spot, repository: _repository);
+        },
         onOpen: _openSpot,
         onOpenStory: (story) async {
           await _openStoryViewer(context, story, _stories, _repository);
         },
         onAddStory: _createStoryFromFeed,
-        onOpenTips: (spot) =>
-            _showTipsSheet(context, _repository, spot, onSubmitted: _loadData),
+        onOpenTips: (spot) {
+          if (widget.isGuest) {
+            _requestRegistration();
+            return;
+          }
+          _showTipsSheet(context, _repository, spot, onSubmitted: _loadData);
+        },
         onExplore: () => setState(() => _tab = 1),
-        onNotifications: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => NotificationsPage(repository: _repository),
-          ),
-        ),
+        onNotifications: () {
+          if (widget.isGuest) {
+            _requestRegistration();
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => NotificationsPage(repository: _repository),
+            ),
+          );
+        },
       ),
       ExplorePage(
         spots: _spots,
         categories: _categories,
         districts: _districts,
         saved: _saved,
+        canSuggestSpot: !widget.isGuest,
         onSave: _toggleSaved,
         onOpen: _openSpot,
         onSubmitSpot:
@@ -2776,6 +2847,10 @@ class _ExplorerShellState extends State<ExplorerShell>
               imageBytes,
               imageName,
             }) async {
+              if (widget.isGuest) {
+                _requestRegistration();
+                return;
+              }
               final spotId = await _repository.createSpot(
                 name: name,
                 slug: slug,
@@ -2804,33 +2879,44 @@ class _ExplorerShellState extends State<ExplorerShell>
             },
       ),
       NearbyPage(spots: _spots, onOpen: _openSpot),
-      SavedPage(
-        savedSpots: _spots.where((spot) => _saved.contains(spot.id)).toList(),
-        collections: _collections,
-        publicCollections: _publicCollections,
-        role: _role,
-        onThemeModeChanged: widget.onThemeModeChanged,
-        repository: _repository,
-        profileName: jsonString(_profile?['nama']).isNotEmpty
-            ? jsonString(_profile?['nama'])
-            : Supabase.instance.client.auth.currentUser?.email ?? 'Penjelajah',
-        username: jsonString(_profile?['username']).isNotEmpty
-            ? jsonString(_profile?['username'])
-            : 'penjelajah',
-        onOpen: _openSpot,
-        onOpenCollection: _openCollection,
-        onSignOut: _confirmSignOut,
-        onRefresh: _loadData,
-        onCreateCollection:
-            ({required title, required description, required isPublic}) async {
-              await _repository.createCollection(
-                title: title,
-                description: description,
-                isPublic: isPublic,
-              );
-              await _loadData();
-            },
-      ),
+      if (widget.isGuest)
+        _GuestProfilePage(
+          onSignUp: _requestRegistration,
+          onSignIn: () => _requestRegistration(startInSignUp: false),
+        )
+      else
+        SavedPage(
+          savedSpots: _spots.where((spot) => _saved.contains(spot.id)).toList(),
+          collections: _collections,
+          publicCollections: _publicCollections,
+          role: _role,
+          onThemeModeChanged: widget.onThemeModeChanged,
+          repository: _repository,
+          profileName: jsonString(_profile?['nama']).isNotEmpty
+              ? jsonString(_profile?['nama'])
+              : Supabase.instance.client.auth.currentUser?.email ??
+                    'Penjelajah',
+          username: jsonString(_profile?['username']).isNotEmpty
+              ? jsonString(_profile?['username'])
+              : 'penjelajah',
+          onOpen: _openSpot,
+          onOpenCollection: _openCollection,
+          onSignOut: _confirmSignOut,
+          onRefresh: _loadData,
+          onCreateCollection:
+              ({
+                required title,
+                required description,
+                required isPublic,
+              }) async {
+                await _repository.createCollection(
+                  title: title,
+                  description: description,
+                  isPublic: isPublic,
+                );
+                await _loadData();
+              },
+        ),
       if (_role == AppRole.admin)
         AdminPage(
           repository: _repository,
@@ -3239,6 +3325,7 @@ class FeedPage extends StatefulWidget {
     required this.districts,
     required this.stories,
     required this.saved,
+    required this.canAddStory,
     required this.onSave,
     required this.onLike,
     required this.onShare,
@@ -3255,6 +3342,7 @@ class FeedPage extends StatefulWidget {
   final List<Map<String, dynamic>> districts;
   final List<Story> stories;
   final Set<String> saved;
+  final bool canAddStory;
   final ValueChanged<Spot> onSave;
   final ValueChanged<Spot> onLike;
   final ValueChanged<Spot> onShare;
@@ -3510,7 +3598,7 @@ class _FeedPageState extends State<FeedPage> {
               ),
             ),
           ),
-          ...[
+          if (stories.isNotEmpty || widget.canAddStory) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
               sliver: SliverToBoxAdapter(
@@ -3535,18 +3623,19 @@ class _FeedPageState extends State<FeedPage> {
                 child: ListView.separated(
                   padding: EdgeInsets.symmetric(horizontal: horizontal),
                   scrollDirection: Axis.horizontal,
-                  itemCount: stories.length + 1,
+                  itemCount: stories.length + (widget.canAddStory ? 1 : 0),
                   separatorBuilder: (context, index) =>
                       const SizedBox(width: 15),
                   itemBuilder: (context, index) {
-                    if (index == 0) {
+                    if (widget.canAddStory && index == 0) {
                       return _AddStoryBubble(onTap: widget.onAddStory);
                     }
-                    final story = stories[index - 1];
+                    final storyIndex = index - (widget.canAddStory ? 1 : 0);
+                    final story = stories[storyIndex];
                     return _StoryBubble(
                       title: story.title,
                       image: story.image,
-                      isNew: index == 1,
+                      isNew: storyIndex == 0,
                       onTap: () => widget.onOpenStory(story),
                     );
                   },
@@ -3892,6 +3981,7 @@ class ExplorePage extends StatefulWidget {
     required this.onSave,
     required this.onOpen,
     required this.onSubmitSpot,
+    required this.canSuggestSpot,
     super.key,
   });
 
@@ -3913,6 +4003,7 @@ class ExplorePage extends StatefulWidget {
     String? imageName,
   })
   onSubmitSpot;
+  final bool canSuggestSpot;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -3979,14 +4070,15 @@ class _ExplorePageState extends State<ExplorePage> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          TextButton.icon(
-                            onPressed: _suggestSpot,
-                            icon: const Icon(
-                              Icons.add_location_alt_outlined,
-                              size: 18,
+                          if (widget.canSuggestSpot)
+                            TextButton.icon(
+                              onPressed: _suggestSpot,
+                              icon: const Icon(
+                                Icons.add_location_alt_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Usulkan Spot'),
                             ),
-                            label: const Text('Usulkan Spot'),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -4126,6 +4218,7 @@ class _ExplorePageState extends State<ExplorePage> {
   }
 
   Future<void> _suggestSpot() async {
+    if (!widget.canSuggestSpot) return;
     if (widget.categories.isEmpty || widget.districts.isEmpty) {
       _showMessage(context, 'Data kategori atau kecamatan belum tersedia.');
       return;
@@ -5186,6 +5279,99 @@ class _NearbyTile extends StatelessWidget {
   }
 }
 
+class _GuestProfilePage extends StatelessWidget {
+  const _GuestProfilePage({required this.onSignUp, required this.onSignIn});
+
+  final VoidCallback onSignUp;
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LenisScroll(
+      child: CustomScrollView(
+        primary: true,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Profil',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            size: 38,
+                            color: scheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Jelajahi sebagai tamu',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Daftar atau masuk untuk menyukai, menyimpan, membagikan, dan ikut berbagi cerita tentang spot wisata.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: onSignUp,
+                            icon: const Icon(Icons.person_add_alt_1_rounded),
+                            label: const Text('Daftar sekarang'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: onSignIn,
+                            icon: const Icon(Icons.login_rounded),
+                            label: const Text('Saya sudah punya akun'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SavedPage extends StatefulWidget {
   const SavedPage({
     required this.savedSpots,
@@ -5798,6 +5984,8 @@ class SpotDetailPage extends StatefulWidget {
     required this.spot,
     required this.isSaved,
     required this.role,
+    required this.isGuest,
+    required this.onRequestRegistration,
     required this.onSave,
     required this.repository,
     required this.onCollectionChanged,
@@ -5808,6 +5996,8 @@ class SpotDetailPage extends StatefulWidget {
   final Spot spot;
   final bool isSaved;
   final AppRole role;
+  final bool isGuest;
+  final VoidCallback onRequestRegistration;
   final Future<bool> Function() onSave;
   final ExplorerRepository repository;
   final Future<void> Function() onCollectionChanged;
@@ -5834,6 +6024,10 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
   }
 
   Future<void> _reportSpot() async {
+    if (widget.isGuest) {
+      widget.onRequestRegistration();
+      return;
+    }
     final reason = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final submit = await showDialog<bool>(
@@ -5887,6 +6081,10 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
   }
 
   Future<void> _writeTip() async {
+    if (widget.isGuest) {
+      widget.onRequestRegistration();
+      return;
+    }
     final contentController = TextEditingController();
     var rating = 5.0;
     final formKey = GlobalKey<FormState>();
@@ -5974,6 +6172,10 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
   }
 
   Future<void> _addToCollection() async {
+    if (widget.isGuest) {
+      widget.onRequestRegistration();
+      return;
+    }
     try {
       final collections = await widget.repository.getMyCollections();
       if (!mounted) return;
@@ -6383,6 +6585,10 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
   }
 
   Future<void> _createStory() async {
+    if (widget.isGuest) {
+      widget.onRequestRegistration();
+      return;
+    }
     final title = TextEditingController();
     Uint8List? imageBytes;
     String? imageName;
@@ -6512,10 +6718,11 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
               foregroundColor: Colors.white,
               backgroundColor: _forest,
               actions: [
-                if (widget.spot.creatorId ==
-                        Supabase.instance.client.auth.currentUser?.id ||
-                    widget.role == AppRole.admin ||
-                    widget.role == AppRole.kurator)
+                if ((widget.spot.creatorId ==
+                            Supabase.instance.client.auth.currentUser?.id ||
+                        widget.role == AppRole.admin ||
+                        widget.role == AppRole.kurator) &&
+                    !widget.isGuest)
                   IconButton(
                     tooltip: 'Edit spot',
                     onPressed: _editSpot,
@@ -6528,11 +6735,13 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                 ),
                 IconButton(
                   tooltip: 'Bagikan',
-                  onPressed: () => _shareSpot(
-                    context,
-                    widget.spot,
-                    repository: widget.repository,
-                  ),
+                  onPressed: widget.isGuest
+                      ? widget.onRequestRegistration
+                      : () => _shareSpot(
+                          context,
+                          widget.spot,
+                          repository: widget.repository,
+                        ),
                   icon: const Icon(Icons.share_outlined),
                 ),
                 IconButton(
@@ -6664,30 +6873,32 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                     label: const Text('Buka lokasi di Google Maps'),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      if (widget.role != AppRole.penjelajah) ...[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _addToCollection,
-                            icon: const Icon(Icons.playlist_add, size: 18),
-                            label: const Text('Koleksi'),
+                  if (!widget.isGuest || widget.role != AppRole.penjelajah)
+                    Row(
+                      children: [
+                        if (widget.role != AppRole.penjelajah) ...[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _addToCollection,
+                              icon: const Icon(Icons.playlist_add, size: 18),
+                              label: const Text('Koleksi'),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
+                        if (!widget.isGuest)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _createStory,
+                              icon: const Icon(
+                                Icons.auto_stories_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Buat cerita'),
+                            ),
+                          ),
                       ],
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _createStory,
-                          icon: const Icon(
-                            Icons.auto_stories_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Buat cerita'),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
                   const SizedBox(height: 24),
                   _SectionHeading(
                     icon: Icons.auto_stories,
@@ -6778,6 +6989,10 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                                 child: _ReviewCard(
                                   tip: tip,
                                   onHelpful: () async {
+                                    if (widget.isGuest) {
+                                      widget.onRequestRegistration();
+                                      return;
+                                    }
                                     try {
                                       await widget.repository.toggleTipVote(
                                         tip.id,
