@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/explorer_repository.dart';
 import '../data/models.dart';
 import '../widgets/motion_card.dart';
+import '../widgets/swipe_actions_card.dart';
 import 'admin_workflow_pages.dart';
 
 class _RoleRefreshState extends StatelessWidget {
@@ -500,6 +502,100 @@ class _UserRoleTabState extends State<_UserRoleTab> {
     await request;
   }
 
+  Future<void> _changeUserRole(
+    Map<String, dynamic> user,
+    List<Map<String, dynamic>> roles,
+  ) async {
+    final userId = jsonString(user['id']);
+    final currentRoleId = jsonInt(user['id_role']);
+    final name = jsonString(user['nama'], 'Pengguna');
+    final roleOptions = roles
+        .map((role) {
+          final id = jsonInt(role['id']);
+          return id == null
+              ? null
+              : (id: id, name: jsonString(role['nama'], 'Role'));
+        })
+        .whereType<({int id, String name})>()
+        .toList();
+    final selectedRoleId = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('Ubah role $name'),
+        children: [
+          for (final role in roleOptions)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, role.id),
+              child: Row(
+                children: [
+                  Icon(
+                    role.id == currentRoleId
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    color: role.id == currentRoleId
+                        ? Theme.of(dialogContext).colorScheme.primary
+                        : Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(role.name),
+                ],
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selectedRoleId == null || selectedRoleId == currentRoleId) {
+      return;
+    }
+
+    try {
+      await widget.repository.updateUserRole(
+        userId: userId,
+        roleId: selectedRoleId,
+      );
+      await _reload();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Role $name berhasil diperbarui.')),
+        );
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal mengubah role: $error')));
+      }
+    }
+  }
+
+  Future<void> _copyUserEmail(String email) async {
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email pengguna tidak tersedia.')),
+      );
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: email));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Email berhasil disalin.')),
+        );
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Email gagal disalin: $error')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<
@@ -583,158 +679,82 @@ class _UserRoleTabState extends State<_UserRoleTab> {
                 ),
               ),
               ...users.map((user) {
-                final roleId = jsonInt(user['id_role']);
-                final roleItems = roles
-                    .map((role) {
-                      final id = jsonInt(role['id']);
-                      return id == null
-                          ? null
-                          : DropdownMenuItem<int>(
-                              value: id,
-                              child: Text(jsonString(role['nama'], 'Role')),
-                            );
-                    })
-                    .whereType<DropdownMenuItem<int>>()
-                    .toList();
                 final name = jsonString(user['nama'], 'Pengguna');
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                    tileColor: Theme.of(context).colorScheme.surface,
-                    shape: RoundedRectangleBorder(
+                final email = jsonString(user['email']);
+                final roleName = jsonString(
+                  asJsonMap(user['roles'])?['nama'],
+                  'Tanpa role',
+                );
+                return SwipeActionsCard(
+                  key: ValueKey(jsonString(user['id'])),
+                  actions: [
+                    SwipeAction(
+                      icon: Icons.manage_accounts_rounded,
+                      label: 'Ubah role',
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      onPressed: () => _changeUserRole(user, roles),
+                    ),
+                    SwipeAction(
+                      icon: Icons.copy_rounded,
+                      label: 'Salin email',
+                      backgroundColor: scheme.secondaryContainer,
+                      foregroundColor: scheme.onSecondaryContainer,
+                      onPressed: () => _copyUserEmail(email),
+                    ),
+                  ],
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
                       borderRadius: BorderRadius.circular(18),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
-                    leading: CircleAvatar(
-                      radius: 21,
-                      backgroundColor: const Color(0xFFE8F3E8),
-                      child: Text(
-                        name.trim().isEmpty
-                            ? 'P'
-                            : name.trim().substring(0, 1).toUpperCase(),
-                        style: const TextStyle(
-                          color: Color(0xFF1B5E20),
-                          fontWeight: FontWeight.w800,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      leading: CircleAvatar(
+                        radius: 21,
+                        backgroundColor: scheme.primaryContainer,
+                        child: Icon(
+                          Icons.person_outline_rounded,
+                          color: scheme.onPrimaryContainer,
+                          size: 22,
                         ),
                       ),
-                    ),
-                    titleTextStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    subtitleTextStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                    title: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '@${jsonString(user['username'])}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Container(
-                      width: 132,
-                      height: 42,
-                      padding: const EdgeInsets.only(left: 12, right: 6),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
+                      titleTextStyle: TextStyle(
+                        color: scheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
                       ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: roleItems.any((item) => item.value == roleId)
-                              ? roleId
-                              : null,
-                          hint: Text(
-                            'Pilih role',
-                            style: TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 13,
-                            ),
-                          ),
-                          isExpanded: true,
-                          isDense: true,
-                          itemHeight: 48,
-                          borderRadius: BorderRadius.circular(16),
-                          dropdownColor: Theme.of(context).colorScheme.surface,
-                          elevation: 8,
-                          icon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: scheme.primary,
-                            size: 19,
-                          ),
+                      subtitleTextStyle: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                      title: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '@${jsonString(user['username'])}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          roleName,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontSize: 13,
+                            color: scheme.onSecondaryContainer,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
-                          items: roleItems
-                              .map(
-                                (item) => DropdownMenuItem<int>(
-                                  value: item.value,
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: item.value == roleId
-                                          ? scheme.secondaryContainer
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(9),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            (item.child as Text).data ?? 'Role',
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        if (item.value == roleId)
-                                          Icon(
-                                            Icons.check_rounded,
-                                            size: 16,
-                                            color: scheme.primary,
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) async {
-                            if (value == null) return;
-                            try {
-                              await widget.repository.updateUserRole(
-                                userId: jsonString(user['id']),
-                                roleId: value,
-                              );
-                              await _reload();
-                            } on Exception catch (error) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Gagal mengubah role: $error',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          },
                         ),
                       ),
                     ),
@@ -1064,6 +1084,7 @@ class _MasterTabState extends State<_MasterTab> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Kategori baru'),
+        contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1071,12 +1092,14 @@ class _MasterTabState extends State<_MasterTab> {
               controller: name,
               decoration: const InputDecoration(labelText: 'Nama'),
             ),
+            const SizedBox(height: 12),
             TextField(
               controller: slug,
               decoration: const InputDecoration(labelText: 'Slug'),
             ),
           ],
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1129,6 +1152,7 @@ class _MasterTabState extends State<_MasterTab> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (_, setDialogState) => AlertDialog(
           title: const Text('Kecamatan baru'),
+          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1146,16 +1170,19 @@ class _MasterTabState extends State<_MasterTab> {
                 onChanged: (value) =>
                     setDialogState(() => cityId = value ?? cityId),
               ),
+              const SizedBox(height: 12),
               TextField(
                 controller: name,
                 decoration: const InputDecoration(labelText: 'Nama'),
               ),
+              const SizedBox(height: 12),
               TextField(
                 controller: slug,
                 decoration: const InputDecoration(labelText: 'Slug'),
               ),
             ],
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

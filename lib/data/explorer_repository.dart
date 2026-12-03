@@ -275,9 +275,9 @@ class ExplorerRepository {
 
     final likedRows = engagementAvailable
         ? await _client
-            .from('spot_likes')
-            .select('id_spot')
-            .eq('id_user', userId)
+              .from('spot_likes')
+              .select('id_spot')
+              .eq('id_user', userId)
         : <Map<String, dynamic>>[];
     final likedIds = likedRows.map((row) => jsonString(row['id_spot'])).toSet();
     Spot parseSpot(Map<String, dynamic> row) => Spot.fromJson({
@@ -289,7 +289,9 @@ class ExplorerRepository {
     // kepada pemiliknya setelah diedit, tetapi tidak ditampilkan ke user lain.
     final pendingRows = await _client
         .from('spots')
-        .select(engagementAvailable ? _spotSelectWithEngagement : _spotSelectBase)
+        .select(
+          engagementAvailable ? _spotSelectWithEngagement : _spotSelectBase,
+        )
         .eq('id_status_verifikasi', 1)
         .eq('id_pembuat', userId)
         .order('created_at', ascending: false);
@@ -428,6 +430,26 @@ class ExplorerRepository {
         .select('id')
         .single();
     return jsonString(row['id']);
+  }
+
+  Future<void> updateCollection({
+    required String collectionId,
+    required String title,
+    required String description,
+    required bool isPublic,
+  }) async {
+    await _client
+        .from('koleksi')
+        .update({
+          'judul': title,
+          'deskripsi': description,
+          'id_status_publikasi': isPublic ? 1 : 2,
+        })
+        .eq('id', collectionId);
+  }
+
+  Future<void> deleteCollection(String collectionId) async {
+    await _client.from('koleksi').delete().eq('id', collectionId);
   }
 
   Future<void> updateSpot({

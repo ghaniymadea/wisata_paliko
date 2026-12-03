@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:motion/motion.dart';
 
-/// Gives cards a short entrance animation and pointer/device driven tilt.
+/// Gives cards a short entrance animation.
 class MotionCard extends StatelessWidget {
   const MotionCard({required this.child, super.key});
 
@@ -17,7 +16,7 @@ class MotionCard extends StatelessWidget {
       opacity: progress,
       child: Transform.translate(
         offset: Offset(0, 10 * (1 - progress)),
-        child: Motion.only(child: child!),
+        child: child!,
       ),
     ),
   );

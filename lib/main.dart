@@ -21,6 +21,7 @@ import 'pages/role_pages.dart';
 import 'widgets/motion_card.dart';
 import 'widgets/lenis_scroll.dart';
 import 'widgets/brand_wordmark.dart';
+import 'widgets/swipe_actions_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,6 +69,13 @@ const _clay = Color(0xFFB78B55);
 const _ink = Color(0xFF202A24);
 const _muted = Color(0xFF747D74);
 const _paper = Color(0xFFF5F3ED);
+const _night = Color(0xFF101713);
+const _nightSurface = Color(0xFF18211B);
+const _nightRaised = Color(0xFF202B23);
+const _nightSage = Color(0xFFA5D59A);
+const _nightEucalyptus = Color(0xFF8FBEA8);
+const _nightMint = Color(0xFF84D3C0);
+const _nightOutline = Color(0xFF3A4A3E);
 
 Future<void> _openGoogleMaps(BuildContext context, Spot spot) async {
   final latitude = spot.latitude;
@@ -607,8 +615,13 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _fade;
   late final Animation<double> _scale;
   late final Animation<double> _logoRotation;
-  late final Animation<double> _copyFade;
-  late final Animation<Offset> _copyOffset;
+  late final Animation<double> _eyebrowFade;
+  late final Animation<Offset> _eyebrowOffset;
+  late final Animation<double> _brandFade;
+  late final Animation<Offset> _brandOffset;
+  late final Animation<double> _taglineFade;
+  late final Animation<Offset> _taglineOffset;
+  late final Animation<double> _dividerReveal;
   Timer? _timer;
   bool _opening = false;
   Offset _pointerOffset = Offset.zero;
@@ -636,17 +649,43 @@ class _SplashScreenState extends State<SplashScreen>
         curve: const Interval(0, 0.72, curve: Curves.easeOutCubic),
       ),
     );
-    _copyFade = CurvedAnimation(
+    _eyebrowFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.28, 1, curve: Curves.easeOut),
+      curve: const Interval(0.12, 0.48, curve: Curves.easeOutCubic),
     );
-    _copyOffset = Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero)
+    _eyebrowOffset =
+        Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.12, 0.5, curve: Curves.easeOutCubic),
+          ),
+        );
+    _brandFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.28, 0.68, curve: Curves.easeOutCubic),
+    );
+    _brandOffset = Tween<Offset>(begin: const Offset(0, 0.28), end: Offset.zero)
         .animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.22, 0.88, curve: Curves.easeOutCubic),
+            curve: const Interval(0.28, 0.68, curve: Curves.easeOutCubic),
           ),
         );
+    _taglineFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.5, 0.88, curve: Curves.easeOutCubic),
+    );
+    _taglineOffset =
+        Tween<Offset>(begin: const Offset(0, 0.24), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.5, 0.88, curve: Curves.easeOutCubic),
+          ),
+        );
+    _dividerReveal = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.43, 0.7, curve: Curves.easeOutCubic),
+    );
     _timer = Timer(const Duration(milliseconds: 2800), _openApp);
   }
 
@@ -774,7 +813,8 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF06170E).withValues(alpha: 0.32),
+                                  color: const Color(0xFF06170E)
+                                      .withValues(alpha: 0.32),
                                   blurRadius: 48,
                                   offset: const Offset(0, 20),
                                 ),
@@ -788,25 +828,25 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                         const SizedBox(height: 26),
                         FadeTransition(
-                          opacity: _copyFade,
+                          opacity: _eyebrowFade,
                           child: SlideTransition(
-                            position: _copyOffset,
+                            position: _eyebrowOffset,
                             child: const Text(
                               'MENJELAJAHI RANAH LUAK',
                               style: TextStyle(
-                                color: Color(0xFFC5E4C2),
+                                color: Color(0xFFE7D0A0),
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: 2.2,
+                                letterSpacing: 2.6,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 9),
+                        const SizedBox(height: 10),
                         FadeTransition(
-                          opacity: _copyFade,
+                          opacity: _brandFade,
                           child: SlideTransition(
-                            position: _copyOffset,
+                            position: _brandOffset,
                             child: const BrandWordmark(
                               text: 'LUAK EXPLORER',
                               fontSize: 24,
@@ -815,15 +855,37 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 9),
+                        AnimatedBuilder(
+                          animation: _dividerReveal,
+                          builder: (context, child) => Transform.scale(
+                            scaleX: _dividerReveal.value,
+                            child: child,
+                          ),
+                          child: Container(
+                            width: 42,
+                            height: 1.5,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0x00D5B878),
+                                  Color(0xFFE7D0A0),
+                                  Color(0x00D5B878),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 9),
                         FadeTransition(
-                          opacity: _copyFade,
+                          opacity: _taglineFade,
                           child: SlideTransition(
-                            position: _copyOffset,
+                            position: _taglineOffset,
                             child: const Text(
                               'Temukan cerita di setiap perjalanan',
                               style: TextStyle(
-                                color: Color(0xFFD9EADB),
+                                color: Color(0xFFE3E9DF),
                                 fontSize: 13,
                                 letterSpacing: 0.3,
                               ),
@@ -997,153 +1059,393 @@ class _SplashStartHint extends StatelessWidget {
   );
 }
 
-class _SplashLoadingView extends StatefulWidget {
-  const _SplashLoadingView();
+class _HomeLoadingView extends StatefulWidget {
+  const _HomeLoadingView();
 
   @override
-  State<_SplashLoadingView> createState() => _SplashLoadingViewState();
+  State<_HomeLoadingView> createState() => _HomeLoadingViewState();
 }
 
-class _SplashLoadingViewState extends State<_SplashLoadingView>
+class _HomeLoadingViewState extends State<_HomeLoadingView>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
+  late final AnimationController _shimmer = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
+    duration: const Duration(milliseconds: 1500),
+  )..repeat();
 
   @override
   void dispose() {
-    _pulse.dispose();
+    _shimmer.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFF0B2418),
-            Color(0xFF123D28),
-            Color(0xFF1D6540),
-            Color(0xFF3E8050),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const CustomPaint(painter: _SplashBackdropPainter()),
-          const _SplashOrb(size: 250, top: -80, right: -70),
-          const _SplashOrb(size: 180, bottom: 100, left: -90),
-          Center(
-            child: AnimatedBuilder(
-              animation: _pulse,
-              builder: (context, child) => Transform.scale(
-                scale: 0.98 + _pulse.value * 0.02,
-                child: child,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 122,
-                    height: 122,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(38),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.42),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF06170E)
-                              .withValues(alpha: 0.32),
-                          blurRadius: 48,
-                          offset: const Offset(0, 20),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final wide = screenWidth >= 900;
+    final horizontalPadding = screenWidth >= 700 ? 28.0 : 20.0;
+    final contentWidth = math.min(screenWidth - horizontalPadding * 2, 760.0);
+
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Semantics(
+              label: 'Memuat beranda',
+              liveRegion: true,
+              child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                  animation: _shimmer,
+                  builder: (context, _) => SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      18,
+                      horizontalPadding,
+                      24,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 42,
+                              height: 42,
+                              radius: 14,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _HomeSkeletonBlock(
+                                    shimmer: _shimmer.value,
+                                    width: 142,
+                                    height: 13,
+                                  ),
+                                  const SizedBox(height: 7),
+                                  _HomeSkeletonBlock(
+                                    shimmer: _shimmer.value,
+                                    width: 104,
+                                    height: 7,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 34,
+                              height: 34,
+                              radius: 17,
+                            ),
+                            const SizedBox(width: 10),
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 34,
+                              height: 34,
+                              radius: 17,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          children: [
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 86,
+                              height: 8,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _HomeSkeletonBlock(
+                                shimmer: _shimmer.value,
+                                width: double.infinity,
+                                height: 34,
+                                radius: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          children: [
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 126,
+                              height: 15,
+                            ),
+                            const Spacer(),
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 58,
+                              height: 8,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 84,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: 6,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 14),
+                            itemBuilder: (context, index) => Column(
+                              children: [
+                                _HomeSkeletonBlock(
+                                  shimmer: _shimmer.value,
+                                  width: 52,
+                                  height: 52,
+                                  radius: 26,
+                                ),
+                                const SizedBox(height: 8),
+                                _HomeSkeletonBlock(
+                                  shimmer: _shimmer.value,
+                                  width: 42,
+                                  height: 6,
+                                  radius: 3,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          height: 32,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (final width in [76.0, 65.0, 112.0, 82.0])
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: _HomeSkeletonBlock(
+                                    shimmer: _shimmer.value,
+                                    width: width,
+                                    height: 30,
+                                    radius: 16,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _HomeSkeletonCard(
+                          shimmer: _shimmer.value,
+                          width: contentWidth,
+                        ),
+                        const SizedBox(height: 16),
+                        _HomeSkeletonCard(
+                          shimmer: _shimmer.value,
+                          width: contentWidth,
                         ),
                       ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(30),
-                      child: const _LogoImage(size: 104),
-                    ),
                   ),
-                  const SizedBox(height: 26),
-                  const Text(
-                    'MENJELAJAHI RANAH LUAK',
-                    style: TextStyle(
-                      color: Color(0xFFC5E4C2),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  const BrandWordmark(
-                    text: 'LUAK EXPLORER',
-                    fontSize: 24,
-                    letterSpacing: 1.4,
-                    onDarkSurface: true,
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Temukan cerita di setiap perjalanan',
-                    style: TextStyle(
-                      color: Color(0xFFD9EADB),
-                      fontSize: 13,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFFB5D8A8),
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Menyiapkan data...',
-                        style: TextStyle(
-                          color: Color(0xFFD9EADB),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 28,
-            child: Text(
-              'PAYAKUMBUH  ·  LIMA PULUH KOTA',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xCCFFFFFF),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
+        ),
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : AnimatedBuilder(
+              animation: _shimmer,
+              builder: (context, _) => Container(
+                margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
+                  children: [
+                    for (var index = 0; index < 4; index++)
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 18,
+                              height: 18,
+                              radius: 6,
+                            ),
+                            const SizedBox(height: 6),
+                            _HomeSkeletonBlock(
+                              shimmer: _shimmer.value,
+                              width: 34,
+                              height: 5,
+                              radius: 3,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
+    );
+  }
+}
+
+class _HomeSkeletonCard extends StatelessWidget {
+  const _HomeSkeletonCard({required this.shimmer, required this.width});
+
+  final double shimmer;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final contentWidth = math.max(0.0, width - 32);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _HomeSkeletonBlock(
+                shimmer: shimmer,
+                width: 38,
+                height: 38,
+                radius: 19,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _HomeSkeletonBlock(
+                      shimmer: shimmer,
+                      width: math.min(contentWidth * 0.42, 170),
+                      height: 8,
+                      radius: 4,
+                    ),
+                    const SizedBox(height: 7),
+                    _HomeSkeletonBlock(
+                      shimmer: shimmer,
+                      width: math.min(contentWidth * 0.27, 105),
+                      height: 6,
+                      radius: 3,
+                    ),
+                  ],
+                ),
+              ),
+              _HomeSkeletonBlock(
+                shimmer: shimmer,
+                width: 22,
+                height: 8,
+                radius: 4,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _HomeSkeletonBlock(
+            shimmer: shimmer,
+            width: double.infinity,
+            height: 176,
+            radius: 14,
+          ),
+          const SizedBox(height: 14),
+          _HomeSkeletonBlock(
+            shimmer: shimmer,
+            width: double.infinity,
+            height: 8,
+            radius: 4,
+          ),
+          const SizedBox(height: 8),
+          _HomeSkeletonBlock(
+            shimmer: shimmer,
+            width: contentWidth * 0.74,
+            height: 7,
+            radius: 4,
+          ),
+          const SizedBox(height: 8),
+          _HomeSkeletonBlock(
+            shimmer: shimmer,
+            width: contentWidth * 0.48,
+            height: 7,
+            radius: 4,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _HomeSkeletonBlock(
+                shimmer: shimmer,
+                width: 48,
+                height: 8,
+                radius: 4,
+              ),
+              const SizedBox(width: 18),
+              _HomeSkeletonBlock(
+                shimmer: shimmer,
+                width: 48,
+                height: 8,
+                radius: 4,
+              ),
+              const Spacer(),
+              _HomeSkeletonBlock(
+                shimmer: shimmer,
+                width: 28,
+                height: 8,
+                radius: 4,
+              ),
+            ],
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _HomeSkeletonBlock extends StatelessWidget {
+  const _HomeSkeletonBlock({
+    required this.shimmer,
+    required this.width,
+    required this.height,
+    this.radius = 8,
+  });
+
+  final double shimmer;
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shift = shimmer * 4;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.2)),
+        gradient: LinearGradient(
+          begin: Alignment(-1.5 + shift, 0),
+          end: Alignment(-0.5 + shift, 0),
+          colors: [
+            scheme.surfaceContainerLow,
+            scheme.surfaceContainerHigh,
+            scheme.surfaceContainerLow,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SplashOrb extends StatefulWidget {
@@ -1259,6 +1561,8 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Luak Explorer',
     debugShowCheckedModeBanner: false,
+    themeAnimationDuration: const Duration(milliseconds: 450),
+    themeAnimationCurve: Curves.easeInOutCubic,
     theme: ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: _paper,
@@ -1484,39 +1788,55 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
     darkTheme: ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF101713),
+      scaffoldBackgroundColor: _night,
       colorScheme: ColorScheme.fromSeed(
         brightness: Brightness.dark,
-        seedColor: const Color(0xFF75B977),
-        primary: const Color(0xFF8BCB8B),
-        secondary: const Color(0xFFE5AA6B),
-        surface: const Color(0xFF18211B),
+        seedColor: _nightSage,
+        primary: _nightSage,
+        onPrimary: _night,
+        primaryContainer: const Color(0xFF294333),
+        onPrimaryContainer: const Color(0xFFD8F0D1),
+        secondary: _nightEucalyptus,
+        onSecondary: const Color(0xFF17362A),
+        secondaryContainer: const Color(0xFF29463A),
+        onSecondaryContainer: const Color(0xFFD6EBDD),
+        tertiary: _nightMint,
+        onTertiary: const Color(0xFF003731),
+        tertiaryContainer: const Color(0xFF005047),
+        onTertiaryContainer: const Color(0xFFA2F2E0),
+        surface: _nightSurface,
         onSurface: const Color(0xFFE6EEE7),
         onSurfaceVariant: const Color(0xFFB1BEB2),
-        onSecondaryContainer: const Color(0xFFE1F0E2),
+        outline: const Color(0xFF849388),
+        outlineVariant: _nightOutline,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF101713),
+        backgroundColor: _night,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: Border(bottom: BorderSide(color: Color(0xFF29352B))),
+        shape: Border(bottom: BorderSide(color: _nightOutline)),
         titleTextStyle: TextStyle(
           fontFamily: 'serif',
-          color: Color(0xFFE8F0E8),
+          color: Color(0xFFE6EEE7),
           fontSize: 21,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF18211B),
+        color: _nightSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shadowColor: Colors.black.withValues(alpha: 0.36),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0xFF3A4032)),
+          side: const BorderSide(color: _nightOutline),
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: _nightOutline,
+        thickness: 1,
+        space: 1,
       ),
       textTheme: const TextTheme(
         headlineSmall: TextStyle(
@@ -1550,32 +1870,66 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202B23),
+        fillColor: _nightRaised,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFF354438)),
+          borderSide: const BorderSide(color: _nightOutline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFF354438)),
+          borderSide: const BorderSide(color: _nightOutline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: _nightSage, width: 1.8),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFFFB4AB)),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFFFB4AB), width: 1.5),
+        ),
+        labelStyle: const TextStyle(color: Color(0xFFB1BEB2), fontSize: 13),
+        hintStyle: const TextStyle(color: Color(0xFF8C9A8F), fontSize: 13),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: const WidgetStatePropertyAll(_nightRaised),
+          elevation: const WidgetStatePropertyAll(10),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(vertical: 6),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: _nightRaised,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: _nightOutline),
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF18211B),
+        backgroundColor: _nightSurface,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.black.withValues(alpha: 0.48),
         elevation: 18,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(26),
-          side: const BorderSide(color: Color(0xFF354438)),
+          side: const BorderSide(color: _nightOutline),
         ),
         titleTextStyle: const TextStyle(
           fontFamily: 'serif',
-          color: Color(0xFFE8F0E8),
+          color: Color(0xFFE6EEE7),
           fontSize: 20,
           fontWeight: FontWeight.w800,
         ),
@@ -1586,24 +1940,24 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF18211B),
+        backgroundColor: _nightSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 16,
         modalElevation: 20,
         showDragHandle: true,
-        dragHandleColor: Color(0xFF526252),
+        dragHandleColor: Color(0xFF718477),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          side: BorderSide(color: Color(0xFF354438)),
+          side: BorderSide(color: _nightOutline),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: const Color(0xFF202B23),
+        color: _nightRaised,
         surfaceTintColor: Colors.transparent,
         elevation: 12,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFF354438)),
+          side: const BorderSide(color: _nightOutline),
         ),
         textStyle: const TextStyle(
           color: Color(0xFFE2EAE2),
@@ -1612,9 +1966,9 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF202B23),
-        selectedColor: const Color(0xFF344638),
-        side: const BorderSide(color: Color(0xFF354438)),
+        backgroundColor: _nightRaised,
+        selectedColor: const Color(0xFF294333),
+        side: const BorderSide(color: _nightOutline),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         labelStyle: const TextStyle(
@@ -1624,7 +1978,7 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         ),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: const Color(0xFF8BCB8B),
+        iconColor: _nightSage,
         textColor: const Color(0xFFE2EAE2),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1638,6 +1992,51 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: _nightSage,
+          foregroundColor: _night,
+          disabledBackgroundColor: const Color(0xFF2A382E),
+          disabledForegroundColor: const Color(0xFF829186),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 17),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          side: const BorderSide(color: Color(0xFF718477), width: 1.2),
+          foregroundColor: _nightSage,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: _nightSage,
+        foregroundColor: _night,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: _nightSage,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 8,
+        backgroundColor: const Color(0xFF2A382E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFE6EEE7),
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
       ),
     ),
     themeMode: _themeMode,
@@ -1878,6 +2277,8 @@ class _ExplorerShellState extends State<ExplorerShell>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
+          final scheme = Theme.of(context).colorScheme;
+
           Future<void> pickPhoto() async {
             try {
               final files = await FilePicker.pickFiles(type: FileType.image);
@@ -1905,7 +2306,7 @@ class _ExplorerShellState extends State<ExplorerShell>
             ),
             titlePadding: const EdgeInsets.fromLTRB(22, 18, 18, 10),
             contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
-            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
             title: Row(
               children: [
                 Container(
@@ -1913,14 +2314,18 @@ class _ExplorerShellState extends State<ExplorerShell>
                   height: 42,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [_clay, Color(0xFFD8B77A), _leaf],
+                    gradient: LinearGradient(
+                      colors: [
+                        scheme.primary,
+                        scheme.secondary,
+                        scheme.tertiary,
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: _forest.withValues(alpha: 0.18),
+                        color: scheme.primary.withValues(alpha: 0.18),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -2169,9 +2574,9 @@ class _ExplorerShellState extends State<ExplorerShell>
                         )
                         .toList(),
                     onChanged: (spot) {
-                          if (spot != null) {
+                      if (spot != null) {
                         setDialogState(() => selectedSpot = spot);
-                          }
+                      }
                     },
                   ),
                   const SizedBox(height: 12),
@@ -2201,17 +2606,24 @@ class _ExplorerShellState extends State<ExplorerShell>
                       vertical: 9,
                     ),
                     decoration: BoxDecoration(
-                      color: _forest.withValues(alpha: 0.07),
+                      color: scheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.schedule_outlined, size: 17, color: _forest),
-                        SizedBox(width: 8),
+                        Icon(
+                          Icons.schedule_outlined,
+                          size: 17,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Cerita akan tampil selama 24 jam.',
-                            style: TextStyle(color: _forest, fontSize: 12),
+                            style: TextStyle(
+                              color: scheme.primary,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
@@ -2229,7 +2641,8 @@ class _ExplorerShellState extends State<ExplorerShell>
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  backgroundColor: _forest,
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
                 ),
                 onPressed: imageBytes == null
                     ? null
@@ -2288,7 +2701,7 @@ class _ExplorerShellState extends State<ExplorerShell>
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const _SplashLoadingView();
+      return const _HomeLoadingView();
     }
     if (_loadError != null && !_hasLoaded) {
       return Scaffold(
@@ -2298,7 +2711,11 @@ class _ExplorerShellState extends State<ExplorerShell>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off_outlined, size: 42, color: _forest),
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 42,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Data Supabase gagal dimuat',
@@ -2520,25 +2937,38 @@ class _ExplorerShellState extends State<ExplorerShell>
                             child: Column(
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 22),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    10,
+                                    14,
+                                    10,
+                                    22,
+                                  ),
                                   child: const _BrandMark(),
                                 ),
                                 Expanded(
                                   child: ListView.builder(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
                                     itemCount: destinations.length,
                                     itemBuilder: (context, index) {
                                       final item = destinations[index];
                                       final selected = _tab == index;
                                       return Padding(
-                                        padding: const EdgeInsets.only(bottom: 7),
+                                        padding: const EdgeInsets.only(
+                                          bottom: 7,
+                                        ),
                                         child: Material(
                                           color: selected
                                               ? scheme.secondaryContainer
                                               : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           child: InkWell(
-                                            borderRadius: BorderRadius.circular(14),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
                                             onTap: () => _selectTab(index),
                                             child: SizedBox(
                                               height: 52,
@@ -2551,31 +2981,43 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                         data: IconThemeData(
                                                           color: selected
                                                               ? scheme.primary
-                                                              : scheme.onSurfaceVariant,
+                                                              : scheme
+                                                                    .onSurfaceVariant,
                                                         ),
                                                         child: selected
-                                                            ? (item.selectedIcon ?? item.icon)
+                                                            ? (item.selectedIcon ??
+                                                                  item.icon)
                                                             : item.icon,
                                                       ),
                                                     ),
                                                   ),
                                                   ClipRect(
                                                     child: AnimatedOpacity(
-                                                      opacity: _railExtended ? 1 : 0,
-                                                      duration: const Duration(milliseconds: 180),
+                                                      opacity: _railExtended
+                                                          ? 1
+                                                          : 0,
+                                                      duration: const Duration(
+                                                        milliseconds: 180,
+                                                      ),
                                                       child: SizedBox(
-                                                        width: _railExtended ? 134 : 0,
+                                                        width: _railExtended
+                                                            ? 134
+                                                            : 0,
                                                         child: Text(
                                                           item.label,
                                                           maxLines: 1,
-                                                          overflow: TextOverflow.fade,
+                                                          overflow:
+                                                              TextOverflow.fade,
                                                           style: TextStyle(
                                                             color: selected
                                                                 ? scheme.primary
-                                                                : scheme.onSurfaceVariant,
+                                                                : scheme
+                                                                      .onSurfaceVariant,
                                                             fontWeight: selected
-                                                                ? FontWeight.w700
-                                                                : FontWeight.w500,
+                                                                ? FontWeight
+                                                                      .w700
+                                                                : FontWeight
+                                                                      .w500,
                                                           ),
                                                         ),
                                                       ),
@@ -2628,20 +3070,25 @@ class _AnimatedBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final activeFlex = destinations.length > 4 ? 4 : 3;
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(30),
         border: Border.all(color: scheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: const Color(0x1C173D2A),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: const Color(0x24173D2A),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
           ),
           BoxShadow(
-            color: _clay.withValues(alpha: 0.08),
+            color:
+                (Theme.of(context).brightness == Brightness.dark
+                        ? scheme.primary
+                        : _clay)
+                    .withValues(alpha: 0.08),
             blurRadius: 2,
             offset: const Offset(0, -1),
           ),
@@ -2650,11 +3097,12 @@ class _AnimatedBottomNavigationBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           child: Row(
             children: [
               for (var index = 0; index < destinations.length; index++)
                 Expanded(
+                  flex: selectedIndex == index ? activeFlex : 2,
                   child: _BottomNavigationItem(
                     destination: destinations[index],
                     selected: selectedIndex == index,
@@ -2683,56 +3131,100 @@ class _BottomNavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeColor = isDark
+        ? scheme.onSecondaryContainer
+        : scheme.onPrimaryContainer;
+    final activeBackground = isDark
+        ? scheme.secondaryContainer
+        : scheme.primaryContainer;
+    final icon = AnimatedScale(
+      scale: selected ? 1.06 : 1,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutBack,
+      child: IconTheme(
+        data: IconThemeData(
+          size: selected ? 20 : 22,
+          color: selected ? activeColor : scheme.onSurfaceVariant,
+        ),
+        child: selected
+            ? destination.selectedIcon ?? destination.icon
+            : destination.icon,
+      ),
+    );
+    final labelStyle = TextStyle(
+      color: selected ? activeColor : scheme.onSurfaceVariant,
+      fontSize: selected ? 11 : 9.5,
+      height: 1.1,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    );
+
     return Semantics(
       button: true,
       selected: selected,
       label: destination.label,
       child: Tooltip(
         message: destination.label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            height: 58,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: selected ? scheme.secondaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(19),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.08 : 1,
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutBack,
-                  child: IconTheme(
-                    data: IconThemeData(
-                      size: 23,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+        child: SizedBox(
+          height: 58,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(24),
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  height: 48,
+                  padding: EdgeInsets.symmetric(horizontal: selected ? 9 : 2),
+                  decoration: BoxDecoration(
+                    color: selected ? activeBackground : Colors.transparent,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
                     ),
                     child: selected
-                        ? destination.selectedIcon ?? destination.icon
-                        : destination.icon,
+                        ? Row(
+                            key: const ValueKey('selected'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              icon,
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  destination.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: labelStyle,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            key: const ValueKey('unselected'),
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              icon,
+                              const SizedBox(height: 2),
+                              Text(
+                                destination.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: labelStyle,
+                              ),
+                            ],
+                          ),
                   ),
                 ),
-                const SizedBox(height: 3),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1.1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  child: Text(destination.label, maxLines: 1),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -3130,10 +3622,12 @@ class _FeedPageState extends State<FeedPage> {
       selected: selected,
       onSelected: (_) => setState(() => _category = index),
       backgroundColor: scheme.surface,
-      selectedColor: _forest,
-      side: BorderSide(color: selected ? _forest : scheme.outlineVariant),
+      selectedColor: scheme.primary,
+      side: BorderSide(
+        color: selected ? scheme.primary : scheme.outlineVariant,
+      ),
       labelStyle: TextStyle(
-        color: selected ? Colors.white : scheme.onSurface,
+        color: selected ? scheme.onPrimary : scheme.onSurface,
         fontWeight: FontWeight.w600,
         fontSize: 12,
       ),
@@ -3234,7 +3728,7 @@ class _FeedPost extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.verified, color: _leaf, size: 15),
+                Icon(Icons.verified, color: scheme.primary, size: 15),
               ],
             ),
             subtitle: Text(
@@ -3277,7 +3771,7 @@ class _FeedPost extends StatelessWidget {
                     leading: Icon(
                       Icons.bookmark_rounded,
                       size: 20,
-                      color: isSaved ? _forest : null,
+                      color: isSaved ? scheme.primary : null,
                     ),
                     title: Text(
                       isSaved ? 'Hapus dari tersimpan' : 'Simpan spot',
@@ -3355,14 +3849,16 @@ class _FeedPost extends StatelessWidget {
                       Icon(
                         isFood ? Icons.lightbulb_outline : Icons.location_on,
                         size: 14,
-                        color: isFood ? _clay : _forest,
+                        color: isFood ? scheme.secondary : scheme.primary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           isFood ? 'Tips Warga Lokal · Tulis tips' : spot.area,
                           style: TextStyle(
-                            color: isFood ? _clay : scheme.onSurfaceVariant,
+                            color: isFood
+                                ? scheme.secondary
+                                : scheme.onSurfaceVariant,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -3497,7 +3993,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       TextField(
                         onChanged: (value) => setState(() => _query = value),
                         decoration: InputDecoration(
-                          hintText: 'Cari tempat, kecamatan, atau kuliner',
+                          hintText: 'Cari nama tempat atau kecamatan',
                           prefixIcon: Icon(Icons.search, color: scheme.primary),
                           filled: true,
                           fillColor: scheme.surface,
@@ -3656,7 +4152,7 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
           contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -3688,6 +4184,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           ? 'Nama wajib diisi'
                           : null,
                     ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: summary,
                       maxLength: 1000,
@@ -3778,7 +4275,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -3803,7 +4300,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         label: const Text('Cari tempat di Google Maps'),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: googleMapsLink,
                       decoration: const InputDecoration(
@@ -3820,7 +4317,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     if (_coordinatesFromMapsLink(googleMapsLink.text) != null)
                       Container(
                         width: double.infinity,
@@ -3830,26 +4327,31 @@ class _ExplorePageState extends State<ExplorePage> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: _forest.withValues(alpha: 0.08),
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Icon(
                               Icons.check_circle_outline,
                               size: 16,
-                              color: _forest,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Lokasi berhasil diambil dari tautan Google Maps.',
-                                style: TextStyle(color: _forest, fontSize: 12),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
+                    const SizedBox(height: 24),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: const EdgeInsets.only(bottom: 4),
@@ -4007,6 +4509,7 @@ class _CuratedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -4014,7 +4517,7 @@ class _CuratedBanner extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          color: _forest,
+          color: scheme.primary,
         ),
         child: Stack(
           fit: StackFit.expand,
@@ -4038,7 +4541,11 @@ class _CuratedBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  _tag('KURASI BULAN INI', const Color(0xFFF7E4C8), _forest),
+                  _tag(
+                    'KURASI BULAN INI',
+                    scheme.secondaryContainer,
+                    scheme.onSecondaryContainer,
+                  ),
                   const SizedBox(height: 8),
                   const Text(
                     'Sudut paling estetik\nLembah Harau',
@@ -4102,7 +4609,7 @@ class _SpotCard extends StatelessWidget {
                           icon: Icon(
                             isSaved ? Icons.bookmark : Icons.bookmark_border,
                             size: 19,
-                            color: _forest,
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -4161,7 +4668,7 @@ class _SpotCard extends StatelessWidget {
                     const SizedBox(height: 7),
                     Row(
                       children: [
-                        const Icon(Icons.verified, size: 13, color: _leaf),
+                        Icon(Icons.verified, size: 13, color: scheme.primary),
                         const SizedBox(width: 3),
                         Text(
                           'Terverifikasi',
@@ -4192,6 +4699,7 @@ class NearbyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return LenisScroll(
       child: CustomScrollView(
         primary: true,
@@ -4202,9 +4710,9 @@ class NearbyPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Jelajahi sekitar',
-                    style: TextStyle(color: _muted),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   Text(
                     'Peta Spot',
@@ -4221,7 +4729,7 @@ class NearbyPage extends StatelessWidget {
                 height: 325,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE4EBDD),
+                  color: scheme.surface,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Stack(
@@ -4238,17 +4746,17 @@ class NearbyPage extends StatelessWidget {
                           icon: const Icon(Icons.map_outlined, size: 18),
                           label: const Text('Buka Google Maps'),
                           style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: _forest,
+                            backgroundColor: scheme.surface,
+                            foregroundColor: scheme.primary,
                           ),
                         ),
                       ),
                     if (spots.isEmpty)
-                      const Center(
+                      Center(
                         child: Text(
                           'Belum ada spot terverifikasi',
                           style: TextStyle(
-                            color: _forest,
+                            color: scheme.primary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -4258,8 +4766,8 @@ class NearbyPage extends StatelessWidget {
                       bottom: 13,
                       child: FloatingActionButton.small(
                         heroTag: 'current-location',
-                        backgroundColor: Colors.white,
-                        foregroundColor: _forest,
+                        backgroundColor: scheme.surface,
+                        foregroundColor: scheme.primary,
                         onPressed: () =>
                             _showMessage(context, 'Lokasi Payakumbuh dipilih'),
                         child: const Icon(Icons.my_location),
@@ -4275,24 +4783,32 @@ class NearbyPage extends StatelessWidget {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: scheme.surface,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.location_on, color: _forest, size: 18),
-                            SizedBox(width: 7),
+                            Icon(
+                              Icons.location_on,
+                              color: scheme.primary,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 7),
                             Expanded(
                               child: Text(
                                 'Payakumbuh & Lima Puluh Kota',
                                 style: TextStyle(
-                                  color: _ink,
+                                  color: scheme.onSurface,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 12,
                                 ),
                               ),
                             ),
-                            Icon(Icons.tune, color: _muted, size: 18),
+                            Icon(
+                              Icons.tune,
+                              color: scheme.onSurfaceVariant,
+                              size: 18,
+                            ),
                           ],
                         ),
                       ),
@@ -4357,6 +4873,7 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final mappedSpots = widget.spots
         .where((spot) => spot.latitude != null && spot.longitude != null)
         .toList();
@@ -4406,10 +4923,10 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                                 vertical: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: scheme.surface,
                                 borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
-                                  color: const Color(0xFFE5ECE3),
+                                  color: scheme.outlineVariant,
                                 ),
                                 boxShadow: const [
                                   BoxShadow(
@@ -4422,9 +4939,9 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.place_rounded,
-                                    color: _forest,
+                                    color: scheme.primary,
                                     size: 15,
                                   ),
                                   const SizedBox(width: 5),
@@ -4436,8 +4953,8 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                                       spot.name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: _ink,
+                                      style: TextStyle(
+                                        color: scheme.onSurface,
                                         fontSize: 10,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -4446,9 +4963,9 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.location_on_rounded,
-                              color: _forest,
+                              color: scheme.primary,
                               size: 30,
                             ),
                           ],
@@ -4470,7 +4987,7 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
           top: 13,
           right: 13,
           child: Material(
-            color: Colors.white,
+            color: scheme.surface,
             borderRadius: BorderRadius.circular(14),
             elevation: 5,
             child: Column(
@@ -4482,7 +4999,7 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                     _mapController.camera.center,
                     _mapController.camera.zoom + 1,
                   ),
-                  icon: const Icon(Icons.add_rounded, color: _forest),
+                  icon: Icon(Icons.add_rounded, color: scheme.primary),
                 ),
                 const Divider(height: 1, indent: 10, endIndent: 10),
                 IconButton(
@@ -4491,15 +5008,15 @@ class _InteractiveSpotMapState extends State<_InteractiveSpotMap> {
                     _mapController.camera.center,
                     _mapController.camera.zoom - 1,
                   ),
-                  icon: const Icon(Icons.remove_rounded, color: _forest),
+                  icon: Icon(Icons.remove_rounded, color: scheme.primary),
                 ),
                 const Divider(height: 1, indent: 10, endIndent: 10),
                 IconButton(
                   tooltip: 'Tampilkan semua spot',
                   onPressed: () => _mapController.move(center, zoom),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.center_focus_strong_rounded,
-                    color: _forest,
+                    color: scheme.primary,
                   ),
                 ),
               ],
@@ -5014,7 +5531,10 @@ class _SavedPageState extends State<SavedPage> {
               sliver: SliverList.builder(
                 itemCount: widget.publicCollections.length,
                 itemBuilder: (context, index) => _BoardCard(
+                  key: ValueKey(widget.publicCollections[index].id),
                   collection: widget.publicCollections[index],
+                  onShare: () =>
+                      _shareCollection(widget.publicCollections[index]),
                   onTap: () =>
                       widget.onOpenCollection(widget.publicCollections[index]),
                 ),
@@ -5033,7 +5553,11 @@ class _SavedPageState extends State<SavedPage> {
               sliver: SliverList.builder(
                 itemCount: widget.collections.length,
                 itemBuilder: (context, index) => _BoardCard(
+                  key: ValueKey(widget.collections[index].id),
                   collection: widget.collections[index],
+                  isOwner: true,
+                  onEdit: () => _editCollection(widget.collections[index]),
+                  onDelete: () => _deleteCollection(widget.collections[index]),
                   onTap: () =>
                       widget.onOpenCollection(widget.collections[index]),
                 ),
@@ -5044,16 +5568,19 @@ class _SavedPageState extends State<SavedPage> {
     );
   }
 
-  Future<void> _createCollection() async {
-    final titleController = TextEditingController();
-    final descriptionController = TextEditingController();
-    var isPublic = true;
+  Future<void> _editCollection(TravelCollection collection) async {
+    final titleController = TextEditingController(text: collection.title);
+    final descriptionController = TextEditingController(
+      text: collection.description,
+    );
     final formKey = GlobalKey<FormState>();
+    var isPublic = collection.isPublic;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Buat koleksi'),
+          title: const Text('Edit koleksi'),
+          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
           content: Form(
             key: formKey,
             child: Column(
@@ -5067,11 +5594,13 @@ class _SavedPageState extends State<SavedPage> {
                       ? 'Judul wajib diisi'
                       : null,
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: descriptionController,
                   maxLines: 2,
                   decoration: const InputDecoration(labelText: 'Deskripsi'),
                 ),
+                const SizedBox(height: 24),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: isPublic,
@@ -5081,6 +5610,134 @@ class _SavedPageState extends State<SavedPage> {
               ],
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == true) {
+      try {
+        await widget.repository.updateCollection(
+          collectionId: collection.id,
+          title: titleController.text.trim(),
+          description: descriptionController.text.trim(),
+          isPublic: isPublic,
+        );
+        await widget.onRefresh();
+        if (mounted) _showMessage(context, 'Koleksi berhasil diperbarui.');
+      } on Exception catch (error) {
+        if (mounted) _showMessage(context, 'Koleksi gagal diperbarui: $error');
+      }
+    }
+    titleController.dispose();
+    descriptionController.dispose();
+  }
+
+  Future<void> _deleteCollection(TravelCollection collection) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus koleksi?'),
+        content: Text(
+          'Koleksi "${collection.title}" dan daftar spot di dalamnya akan dihapus. Data spot tidak ikut dihapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFC62828),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.repository.deleteCollection(collection.id);
+      await widget.onRefresh();
+      if (mounted) _showMessage(context, 'Koleksi berhasil dihapus.');
+    } on Exception catch (error) {
+      if (mounted) _showMessage(context, 'Koleksi gagal dihapus: $error');
+    }
+  }
+
+  Future<void> _shareCollection(TravelCollection collection) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          title: collection.title,
+          text:
+              '${collection.title}\n'
+              '${collection.description}\n\n'
+              '${collection.spotCount} spot · '
+              '${collection.duration.isEmpty ? '' : '${collection.duration} · '}${collection.isPublic ? 'Publik' : 'Pribadi'}',
+        ),
+      );
+    } on Exception catch (error) {
+      if (mounted) _showMessage(context, 'Gagal membagikan koleksi: $error');
+    }
+  }
+
+  Future<void> _createCollection() async {
+    final titleController = TextEditingController();
+    final descriptionController = TextEditingController();
+    var isPublic = true;
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Buat koleksi'),
+          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: titleController,
+                  maxLength: 80,
+                  decoration: const InputDecoration(labelText: 'Judul'),
+                  validator: (value) => (value?.trim().isEmpty ?? true)
+                      ? 'Judul wajib diisi'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descriptionController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Deskripsi'),
+                ),
+                const SizedBox(height: 24),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: isPublic,
+                  title: const Text('Koleksi publik'),
+                  onChanged: (value) => setDialogState(() => isPublic = value),
+                ),
+              ],
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -5183,6 +5840,8 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Laporkan spot'),
+        contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
         content: Form(
           key: formKey,
           child: TextFormField(
@@ -5236,6 +5895,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Tulis tips warga'),
+          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
           content: Form(
             key: formKey,
             child: Column(
@@ -5252,6 +5912,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                       ? 'Tips tidak boleh kosong'
                       : null,
                 ),
+                const SizedBox(height: 24),
                 Row(
                   children: [
                     const Text('Rating'),
@@ -5277,6 +5938,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
               ],
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -5330,6 +5992,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
         builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('Simpan ke koleksi'),
+            contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -5350,6 +6013,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                     }
                   },
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: noteController,
                   maxLines: 2,
@@ -5359,6 +6023,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                 ),
               ],
             ),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -5417,7 +6082,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
           ),
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
           contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -5475,7 +6140,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                       onChanged: (value) =>
                           setDialogState(() => districtId = value),
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 24),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -5500,7 +6165,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                       label: const Text('Cari lokasi di Google Maps'),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: googleMapsLink,
                     decoration: const InputDecoration(
@@ -5517,7 +6182,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                       }
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   if (_coordinatesFromMapsLink(googleMapsLink.text) != null)
                     Container(
                       width: double.infinity,
@@ -5526,26 +6191,31 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: _forest.withValues(alpha: 0.08),
+                        color: Theme.of(context).colorScheme.primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.check_circle_outline,
                             size: 16,
-                            color: _forest,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Lokasi berhasil diambil dari Google Maps.',
-                              style: TextStyle(color: _forest, fontSize: 12),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
+                  const SizedBox(height: 24),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     childrenPadding: const EdgeInsets.only(bottom: 4),
@@ -5727,7 +6397,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
           ),
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
           contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
           title: const Text('Buat cerita'),
           content: SizedBox(
             width: 430,
@@ -5742,7 +6412,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                     prefixIcon: Icon(Icons.edit_note_outlined),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 46),
@@ -6163,7 +6833,8 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                   ),
                   label: Text(_isSaved ? 'Tersimpan' : 'Simpan Spot'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: _forest,
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                 ),
@@ -6218,7 +6889,7 @@ class _InfoGrid extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 12,
-        mainAxisSpacing: 8,
+        mainAxisSpacing: 12,
         mainAxisExtent: 68,
         children: items,
       ),
@@ -6288,10 +6959,7 @@ class _InfoItem extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.icon,
-    required this.title,
-  });
+  const _SectionHeading({required this.icon, required this.title});
 
   final IconData icon;
   final String title;
@@ -6422,7 +7090,7 @@ class _ReviewCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.star, color: _clay, size: 15),
+                Icon(Icons.star, color: scheme.secondary, size: 15),
                 Text(
                   ' ${tip.rating.toStringAsFixed(1)}',
                   style: const TextStyle(
@@ -6518,58 +7186,110 @@ class _Stat extends StatelessWidget {
 }
 
 class _BoardCard extends StatelessWidget {
-  const _BoardCard({required this.collection, required this.onTap});
+  const _BoardCard({
+    required this.collection,
+    required this.onTap,
+    this.isOwner = false,
+    this.onEdit,
+    this.onDelete,
+    this.onShare,
+    super.key,
+  });
 
   final TravelCollection collection;
   final VoidCallback onTap;
+  final bool isOwner;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return MotionCard(
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.outlineVariant),
+    final edit = onEdit;
+    final delete = onDelete;
+    final share = onShare;
+    final actions = <SwipeAction>[
+      if (isOwner && edit != null)
+        SwipeAction(
+          icon: Icons.edit_rounded,
+          label: 'Edit',
+          backgroundColor: colors.secondaryContainer,
+          foregroundColor: colors.onSecondaryContainer,
+          onPressed: edit,
         ),
-        child: ListTile(
-          onTap: onTap,
-          contentPadding: const EdgeInsets.all(9),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 58,
-              height: 58,
-              child: _NetworkPhoto(image: collection.coverImage),
-            ),
+      if (isOwner && delete != null)
+        SwipeAction(
+          icon: Icons.delete_outline_rounded,
+          label: 'Hapus',
+          backgroundColor: const Color(0xFFC62828),
+          foregroundColor: Colors.white,
+          onPressed: delete,
+        ),
+      if (!isOwner)
+        SwipeAction(
+          icon: Icons.open_in_new_rounded,
+          label: 'Buka',
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          onPressed: onTap,
+        ),
+      if (!isOwner && share != null)
+        SwipeAction(
+          icon: Icons.share_outlined,
+          label: 'Bagikan',
+          backgroundColor: colors.secondaryContainer,
+          foregroundColor: colors.onSecondaryContainer,
+          onPressed: share,
+        ),
+    ];
+
+    return MotionCard(
+      child: SwipeActionsCard(
+        actions: actions,
+        onCardTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.outlineVariant),
           ),
-          title: Text(
-            collection.title,
-            style: TextStyle(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text(
-              '${collection.description.isEmpty ? 'Koleksi perjalanan' : collection.description}\n'
-              '${collection.spotCount} spot · '
-              '${collection.duration.isEmpty ? '' : '${collection.duration} · '}${collection.isPublic ? 'Publik' : 'Pribadi'}',
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 10,
-                height: 1.5,
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(9),
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 58,
+                height: 58,
+                child: _NetworkPhoto(image: collection.coverImage),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
+            title: Text(
+              collection.title,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '${collection.description.isEmpty ? 'Koleksi perjalanan' : collection.description}\n'
+                '${collection.spotCount} spot · '
+                '${collection.duration.isEmpty ? '' : '${collection.duration} · '}${collection.isPublic ? 'Publik' : 'Pribadi'}',
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 10,
+                  height: 1.5,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            isThreeLine: true,
           ),
-          trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-          isThreeLine: true,
         ),
       ),
     );
@@ -6869,9 +7589,10 @@ class _NetworkPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (image.isEmpty) {
-      return const ColoredBox(
-        color: Color(0xFFDCE8D8),
+      return ColoredBox(
+        color: scheme.surfaceContainerLow,
         child: const Center(child: _LogoImage(size: 42)),
       );
     }
@@ -6879,19 +7600,22 @@ class _NetworkPhoto extends StatelessWidget {
       image,
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => Container(
-        color: const Color(0xFFDCE8D8),
+        color: scheme.surfaceContainerLow,
         alignment: Alignment.center,
         child: const _LogoImage(size: 42),
       ),
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
         return Container(
-          color: const Color(0xFFE8F1E8),
+          color: scheme.surfaceContainerLow,
           alignment: Alignment.center,
-          child: const SizedBox(
+          child: SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2, color: _forest),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: scheme.primary,
+            ),
           ),
         );
       },
@@ -7007,6 +7731,7 @@ class _TipsSheetState extends State<_TipsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return AnimatedPadding(
       duration: const Duration(milliseconds: 220),
@@ -7017,8 +7742,8 @@ class _TipsSheetState extends State<_TipsSheet> {
         maxChildSize: 0.9,
         expand: false,
         builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: _paper,
+          decoration: BoxDecoration(
+            color: scheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           ),
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
@@ -7028,14 +7753,14 @@ class _TipsSheetState extends State<_TipsSheet> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD3DCCF),
+                  color: scheme.outlineVariant,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
               const SizedBox(height: 14),
               Row(
                 children: [
-                  const Icon(Icons.chat_bubble_outline, color: _forest),
+                  Icon(Icons.chat_bubble_outline, color: scheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -7047,7 +7772,10 @@ class _TipsSheetState extends State<_TipsSheet> {
                     widget.spot.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 11),
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
@@ -7061,11 +7789,11 @@ class _TipsSheetState extends State<_TipsSheet> {
                     }
                     final tips = snapshot.data ?? [];
                     if (tips.isEmpty) {
-                      return const Center(
+                      return Center(
                         child: Text(
                           'Belum ada komentar.\nJadilah yang pertama berbagi tips.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: _muted),
+                          style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       );
                     }
@@ -7101,7 +7829,7 @@ class _TipsSheetState extends State<_TipsSheet> {
                       decoration: InputDecoration(
                         hintText: 'Tulis komentar atau tips...',
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: scheme.surfaceContainerLow,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(18),
                           borderSide: BorderSide.none,
@@ -7112,7 +7840,10 @@ class _TipsSheetState extends State<_TipsSheet> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : _send,
-                    style: IconButton.styleFrom(backgroundColor: _forest),
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                    ),
                     icon: _sending
                         ? const SizedBox(
                             width: 18,
