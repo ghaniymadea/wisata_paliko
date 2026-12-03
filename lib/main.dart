@@ -2095,7 +2095,7 @@ class _ExplorerShellState extends State<ExplorerShell>
 
   void _setRailExtended(bool extended) {
     _railHoverTimer?.cancel();
-    _railHoverTimer = Timer(Duration(milliseconds: extended ? 0 : 320), () {
+    _railHoverTimer = Timer(Duration(milliseconds: extended ? 70 : 220), () {
       if (mounted && _railExtended != extended) {
         setState(() => _railExtended = extended);
       }
@@ -2957,6 +2957,7 @@ class _ExplorerShellState extends State<ExplorerShell>
     return LayoutBuilder(
       builder: (context, constraints) {
         final scheme = Theme.of(context).colorScheme;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         final wide = constraints.maxWidth >= 900;
         final content = AnimatedBuilder(
           animation: _tabTransitionController,
@@ -3004,121 +3005,473 @@ class _ExplorerShellState extends State<ExplorerShell>
                           onEnter: (_) => _setRailExtended(true),
                           onExit: (_) => _setRailExtended(false),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 320),
+                            duration: const Duration(milliseconds: 420),
                             curve: Curves.easeInOutCubic,
-                            width: _railExtended ? 228 : 82,
+                            width: _railExtended ? 248 : 82,
                             decoration: BoxDecoration(
-                              color: scheme.surface,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  scheme.surface,
+                                  scheme.surfaceContainerLow,
+                                ],
+                              ),
                               borderRadius: BorderRadius.circular(26),
-                              border: Border.all(color: scheme.outlineVariant),
+                              border: Border.all(
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: isDark ? 0.72 : 0.84,
+                                ),
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0x180F3D24),
-                                  blurRadius: _railExtended ? 32 : 22,
+                                  color: scheme.shadow.withValues(
+                                    alpha: isDark ? 0.28 : 0.11,
+                                  ),
+                                  blurRadius: _railExtended ? 36 : 24,
                                   spreadRadius: _railExtended ? 1 : 0,
-                                  offset: Offset(_railExtended ? 7 : 4, 8),
+                                  offset: Offset(_railExtended ? 8 : 4, 10),
                                 ),
                               ],
                             ),
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    10,
-                                    14,
-                                    10,
-                                    22,
-                                  ),
-                                  child: const _BrandMark(),
-                                ),
-                                Expanded(
-                                  child: ListView.builder(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    itemCount: destinations.length,
-                                    itemBuilder: (context, index) {
-                                      final item = destinations[index];
-                                      final selected = _tab == index;
-                                      return Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 7,
-                                        ),
-                                        child: Material(
-                                          color: selected
-                                              ? scheme.secondaryContainer
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              14,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(26),
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    top: 0,
+                                    left: 28,
+                                    right: 28,
+                                    child: Container(
+                                      height: 3,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            scheme.primary.withValues(alpha: 0),
+                                            scheme.primary.withValues(
+                                              alpha: 0.7,
                                             ),
-                                            onTap: () => _selectTab(index),
-                                            child: SizedBox(
-                                              height: 52,
-                                              child: Row(
-                                                children: [
-                                                  SizedBox(
-                                                    width: 64,
-                                                    child: Center(
-                                                      child: IconTheme(
-                                                        data: IconThemeData(
-                                                          color: selected
-                                                              ? scheme.primary
-                                                              : scheme
-                                                                    .onSurfaceVariant,
-                                                        ),
-                                                        child: selected
-                                                            ? (item.selectedIcon ??
-                                                                  item.icon)
-                                                            : item.icon,
+                                            scheme.tertiary.withValues(
+                                              alpha: 0.55,
+                                            ),
+                                            scheme.primary.withValues(alpha: 0),
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                  ),
+                                  Column(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          14,
+                                          16,
+                                          14,
+                                          12,
+                                        ),
+                                        child: SizedBox(
+                                          height: 48,
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 300,
+                                            ),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            switchOutCurve: Curves.easeInCubic,
+                                            transitionBuilder:
+                                                (child, animation) =>
+                                                    FadeTransition(
+                                                      opacity: animation,
+                                                      child: SlideTransition(
+                                                        position: Tween<Offset>(
+                                                          begin: const Offset(
+                                                            0,
+                                                            0.08,
+                                                          ),
+                                                          end: Offset.zero,
+                                                        ).animate(animation),
+                                                        child: child,
                                                       ),
                                                     ),
-                                                  ),
-                                                  ClipRect(
-                                                    child: AnimatedOpacity(
-                                                      opacity: _railExtended
-                                                          ? 1
-                                                          : 0,
-                                                      duration: const Duration(
-                                                        milliseconds: 180,
+                                            child: _railExtended
+                                                ? Row(
+                                                    key: const ValueKey(
+                                                      'expanded-brand',
+                                                    ),
+                                                    children: [
+                                                      const _BrandMark(),
+                                                      const SizedBox(width: 10),
+                                                      Expanded(
+                                                        child: Column(
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .center,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          children: [
+                                                            BrandWordmark(
+                                                              text: 'Luak Explorer',
+                                                              fontSize: 16,
+                                                              letterSpacing:
+                                                                  -0.1,
+                                                            ),
+                                                            const SizedBox(
+                                                              height: 3,
+                                                            ),
+                                                            Text(
+                                                              'PAYAKUMBUH · 50 KOTA',
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                color: scheme
+                                                                    .onSurfaceVariant,
+                                                                fontSize: 8,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w800,
+                                                                letterSpacing:
+                                                                    0.8,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
                                                       ),
-                                                      child: SizedBox(
-                                                        width: _railExtended
-                                                            ? 134
-                                                            : 0,
-                                                        child: Text(
-                                                          item.label,
-                                                          maxLines: 1,
-                                                          overflow:
-                                                              TextOverflow.fade,
-                                                          style: TextStyle(
-                                                            color: selected
-                                                                ? scheme.primary
-                                                                : scheme
-                                                                      .onSurfaceVariant,
-                                                            fontWeight: selected
-                                                                ? FontWeight
-                                                                      .w700
-                                                                : FontWeight
-                                                                      .w500,
+                                                    ],
+                                                  )
+                                                : const Center(
+                                                    key: ValueKey(
+                                                      'collapsed-brand',
+                                                    ),
+                                                    child: _BrandMark(),
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                        ),
+                                        child: Divider(
+                                          height: 1,
+                                          color: scheme.outlineVariant
+                                              .withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Expanded(
+                                        child: ListView.builder(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          itemCount: destinations.length,
+                                          itemBuilder: (context, index) {
+                                            final item = destinations[index];
+                                            final selected = _tab == index;
+                                            final selectedBackground =
+                                                scheme.secondaryContainer;
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 8,
+                                              ),
+                                              child: Tooltip(
+                                                message: item.label,
+                                                child: Semantics(
+                                                  button: true,
+                                                  selected: selected,
+                                                  label: item.label,
+                                                  child: AnimatedContainer(
+                                                    duration: const Duration(
+                                                      milliseconds: 280,
+                                                    ),
+                                                    curve: Curves.easeOutCubic,
+                                                    decoration: BoxDecoration(
+                                                      color: selected
+                                                          ? null
+                                                          : Colors.transparent,
+                                                      gradient: selected
+                                                          ? LinearGradient(
+                                                              begin: Alignment
+                                                                  .topLeft,
+                                                              end: Alignment
+                                                                  .bottomRight,
+                                                              colors: [
+                                                                selectedBackground,
+                                                                Color.alphaBlend(
+                                                                  scheme.primary
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            0.06,
+                                                                      ),
+                                                                  selectedBackground,
+                                                                ),
+                                                              ],
+                                                            )
+                                                          : null,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            16,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: selected
+                                                            ? scheme.primary
+                                                                  .withValues(
+                                                                    alpha: 0.16,
+                                                                  )
+                                                            : Colors
+                                                                  .transparent,
+                                                      ),
+                                                      boxShadow: selected
+                                                          ? [
+                                                              BoxShadow(
+                                                                color: scheme
+                                                                    .primary
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          isDark
+                                                                          ? 0.12
+                                                                          : 0.08,
+                                                                    ),
+                                                                blurRadius: 16,
+                                                                offset:
+                                                                    const Offset(
+                                                                      0,
+                                                                      4,
+                                                                    ),
+                                                              ),
+                                                            ]
+                                                          : null,
+                                                    ),
+                                                    child: Material(
+                                                      color: Colors.transparent,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            16,
+                                                          ),
+                                                      child: InkWell(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              16,
+                                                            ),
+                                                        hoverColor: scheme
+                                                            .primary
+                                                            .withValues(
+                                                              alpha: 0.06,
+                                                            ),
+                                                        splashColor: scheme
+                                                            .primary
+                                                            .withValues(
+                                                              alpha: 0.12,
+                                                            ),
+                                                        onTap: () =>
+                                                            _selectTab(index),
+                                                        child: SizedBox(
+                                                          height: 54,
+                                                          child: Stack(
+                                                            alignment: Alignment
+                                                                .centerLeft,
+                                                            children: [
+                                                              Row(
+                                                                children: [
+                                                                  SizedBox(
+                                                                    width: 64,
+                                                                    child: Center(
+                                                                      child: AnimatedSwitcher(
+                                                                        duration: const Duration(
+                                                                          milliseconds:
+                                                                              240,
+                                                                        ),
+                                                                        switchInCurve:
+                                                                            Curves.easeOutBack,
+                                                                        switchOutCurve:
+                                                                            Curves.easeInCubic,
+                                                                        transitionBuilder: (child, animation) => FadeTransition(
+                                                                          opacity:
+                                                                              animation,
+                                                                          child: ScaleTransition(
+                                                                            scale:
+                                                                                animation,
+                                                                            child:
+                                                                                child,
+                                                                          ),
+                                                                        ),
+                                                                        child: IconTheme(
+                                                                          key: ValueKey(
+                                                                            '${item.label}-$selected',
+                                                                          ),
+                                                                          data: IconThemeData(
+                                                                            color:
+                                                                                selected
+                                                                                ? scheme.primary
+                                                                                : scheme.onSurfaceVariant,
+                                                                          ),
+                                                                          child:
+                                                                              selected
+                                                                              ? item.selectedIcon ?? item.icon
+                                                                              : item.icon,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  ClipRect(
+                                                                    child: AnimatedContainer(
+                                                                      duration: const Duration(
+                                                                        milliseconds:
+                                                                            360,
+                                                                      ),
+                                                                      curve: Curves
+                                                                          .easeInOutCubic,
+                                                                      width:
+                                                                          _railExtended
+                                                                          ? 150
+                                                                          : 0,
+                                                                      child: AnimatedOpacity(
+                                                                        opacity:
+                                                                            _railExtended
+                                                                            ? 1
+                                                                            : 0,
+                                                                        duration: const Duration(
+                                                                          milliseconds:
+                                                                              220,
+                                                                        ),
+                                                                        child: Padding(
+                                                                          padding: const EdgeInsets.only(
+                                                                            left:
+                                                                                6,
+                                                                            right:
+                                                                                10,
+                                                                          ),
+                                                                          child: Text(
+                                                                            item.label,
+                                                                            maxLines:
+                                                                                1,
+                                                                            overflow:
+                                                                                TextOverflow.ellipsis,
+                                                                            style: TextStyle(
+                                                                              color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+                                                                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                                                                              letterSpacing: selected ? 0.1 : 0,
+                                                                            ),
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                              Positioned(
+                                                                left: 2,
+                                                                child: AnimatedContainer(
+                                                                  duration:
+                                                                      const Duration(
+                                                                        milliseconds:
+                                                                            260,
+                                                                      ),
+                                                                  curve: Curves
+                                                                      .easeOutCubic,
+                                                                  width:
+                                                                      selected
+                                                                      ? 3
+                                                                      : 0,
+                                                                  height:
+                                                                      selected
+                                                                      ? 24
+                                                                      : 0,
+                                                                  decoration: BoxDecoration(
+                                                                    color: scheme
+                                                                        .primary,
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                          4,
+                                                                        ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ],
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
-                                                ],
+                                                ),
                                               ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          8,
+                                          12,
+                                          14,
+                                        ),
+                                        child: Tooltip(
+                                          message:
+                                              'Payakumbuh & Lima Puluh Kota',
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 300,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            height: 42,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: _railExtended
+                                                  ? 12
+                                                  : 0,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.primaryContainer
+                                                  .withValues(
+                                                    alpha: isDark ? 0.48 : 0.58,
+                                                  ),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: scheme.primary
+                                                    .withValues(alpha: 0.1),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: _railExtended
+                                                  ? MainAxisAlignment.start
+                                                  : MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.location_on_rounded,
+                                                  size: 17,
+                                                  color: scheme.primary,
+                                                ),
+                                                if (_railExtended) ...[
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'JELAJAHI SUMATERA BARAT',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                        fontSize: 8,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        letterSpacing: 0.55,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                           ),
                                         ),
-                                      );
-                                    },
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
