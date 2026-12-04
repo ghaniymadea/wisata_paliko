@@ -765,20 +765,16 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _fade;
   late final Animation<double> _scale;
   late final Animation<double> _logoRotation;
-  late final Animation<double> _eyebrowFade;
-  late final Animation<Offset> _eyebrowOffset;
   late final Animation<double> _brandFade;
   late final Animation<Offset> _brandOffset;
   late final Animation<double> _taglineFade;
   late final Animation<Offset> _taglineOffset;
-  late final Animation<double> _dividerReveal;
   late final Animation<double> _loadingFade;
   late final Animation<Offset> _loadingOffset;
   Timer? _timer;
   bool _opening = false;
   Object? _startupError;
   late final Future<void> _startup;
-  Offset _pointerOffset = Offset.zero;
 
   @override
   void initState() {
@@ -799,66 +795,51 @@ class _SplashScreenState extends State<SplashScreen>
     )..forward();
     _fade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0, 0.52, curve: Curves.easeOutCubic),
+      curve: const Interval(0, 0.4, curve: Curves.easeOutCubic),
     );
     _scale = Tween<double>(begin: 0.72, end: 1).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0, 0.44, curve: Curves.easeOutBack),
+        curve: const Interval(0, 0.46, curve: Curves.easeOutBack),
       ),
     );
-    _logoRotation = Tween<double>(begin: -0.08, end: 0).animate(
+    _logoRotation = Tween<double>(begin: -0.02, end: 0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0, 0.38, curve: Curves.easeOutCubic),
+        curve: const Interval(0, 0.42, curve: Curves.easeOutCubic),
       ),
     );
-    _eyebrowFade = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.56, 0.72, curve: Curves.easeOutCubic),
-    );
-    _eyebrowOffset =
-        Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.56, 0.73, curve: Curves.easeOutCubic),
-          ),
-        );
     _brandFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.68, 0.84, curve: Curves.easeOutCubic),
+      curve: const Interval(0.48, 0.68, curve: Curves.easeOutCubic),
     );
     _brandOffset = Tween<Offset>(begin: const Offset(0, 0.28), end: Offset.zero)
         .animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.68, 0.85, curve: Curves.easeOutCubic),
+            curve: const Interval(0.48, 0.68, curve: Curves.easeOutCubic),
           ),
         );
     _taglineFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.82, 0.98, curve: Curves.easeOutCubic),
+      curve: const Interval(0.64, 0.82, curve: Curves.easeOutCubic),
     );
     _taglineOffset =
-        Tween<Offset>(begin: const Offset(0, 0.24), end: Offset.zero).animate(
+        Tween<Offset>(begin: const Offset(0, 0.16), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.82, 0.99, curve: Curves.easeOutCubic),
+            curve: const Interval(0.64, 0.82, curve: Curves.easeOutCubic),
           ),
         );
-    _dividerReveal = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.74, 0.88, curve: Curves.easeOutCubic),
-    );
     _loadingFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.9, 1, curve: Curves.easeOutCubic),
+      curve: const Interval(0.78, 0.94, curve: Curves.easeOutCubic),
     );
     _loadingOffset =
-        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+        Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.9, 1, curve: Curves.easeOutCubic),
+            curve: const Interval(0.78, 0.94, curve: Curves.easeOutCubic),
           ),
         );
     _timer = Timer(const Duration(milliseconds: 3400), _openApp);
@@ -937,214 +918,102 @@ class _SplashScreenState extends State<SplashScreen>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _openApp,
-        onPanUpdate: (details) {
-          setState(() {
-            _pointerOffset = Offset(
-              (_pointerOffset.dx + details.delta.dx * 0.12)
-                  .clamp(-12, 12)
-                  .toDouble(),
-              (_pointerOffset.dy + details.delta.dy * 0.12)
-                  .clamp(-12, 12)
-                  .toDouble(),
-            );
-          });
-        },
-        onPanEnd: (_) => setState(() => _pointerOffset = Offset.zero),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            TweenAnimationBuilder<Offset>(
-              tween: Tween(end: _pointerOffset),
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              builder: (context, offset, _) =>
-                  CustomPaint(painter: _SplashBackdropPainter(offset: offset)),
-            ),
-            _SplashOrb(
-              size: 250,
-              top: -80,
-              right: -70,
-              parallax: _pointerOffset * -0.45,
-            ),
-            _SplashOrb(
-              size: 180,
-              bottom: 100,
-              left: -90,
-              parallax: _pointerOffset * 0.55,
-            ),
+            const CustomPaint(painter: _SplashBackdropPainter()),
             Center(
               child: FadeTransition(
                 opacity: _fade,
                 child: ScaleTransition(
                   scale: _scale,
-                  child: TweenAnimationBuilder<Offset>(
-                    tween: Tween(end: _pointerOffset),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, offset, child) =>
-                        Transform.translate(offset: offset, child: child),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        RotationTransition(
-                          turns: _logoRotation,
-                          child: Container(
-                            width: 122,
-                            height: 122,
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(38),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.42),
-                                width: 1.2,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RotationTransition(
+                        turns: _logoRotation,
+                        child: Container(
+                          width: 116,
+                          height: 116,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.42),
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF06170E)
+                                    .withValues(alpha: 0.26),
+                                blurRadius: 32,
+                                offset: const Offset(0, 12),
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF06170E)
-                                      .withValues(alpha: 0.32),
-                                  blurRadius: 48,
-                                  offset: const Offset(0, 20),
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(30),
-                              child: const _LogoImage(size: 104),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/luak_explorer_icon.jpg',
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 26),
-                        FadeTransition(
-                          opacity: _eyebrowFade,
-                          child: SlideTransition(
-                            position: _eyebrowOffset,
-                            child: const Text(
-                              'MENJELAJAHI RANAH LUAK',
-                              style: TextStyle(
-                                color: Color(0xFFE7D0A0),
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 2.6,
-                              ),
+                      ),
+                      const SizedBox(height: 24),
+                      FadeTransition(
+                        opacity: _brandFade,
+                        child: SlideTransition(
+                          position: _brandOffset,
+                          child: const BrandWordmark(
+                            text: 'LUAK EXPLORER',
+                            fontSize: 23,
+                            letterSpacing: 1.2,
+                            onDarkSurface: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FadeTransition(
+                        opacity: _taglineFade,
+                        child: SlideTransition(
+                          position: _taglineOffset,
+                          child: const Text(
+                            'Temukan cerita di setiap perjalanan',
+                            style: TextStyle(
+                              color: Color(0xFFD9EADB),
+                              fontSize: 12,
+                              letterSpacing: 0.2,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        FadeTransition(
-                          opacity: _brandFade,
-                          child: SlideTransition(
-                            position: _brandOffset,
-                            child: const BrandWordmark(
-                              text: 'LUAK EXPLORER',
-                              fontSize: 24,
-                              letterSpacing: 1.4,
-                              onDarkSurface: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        AnimatedBuilder(
-                          animation: _dividerReveal,
-                          builder: (context, child) => Transform.scale(
-                            scaleX: _dividerReveal.value,
-                            child: child,
-                          ),
-                          child: Container(
-                            width: 42,
-                            height: 1.5,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0x00D5B878),
-                                  Color(0xFFE7D0A0),
-                                  Color(0x00D5B878),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        FadeTransition(
-                          opacity: _taglineFade,
-                          child: SlideTransition(
-                            position: _taglineOffset,
-                            child: const Text(
-                              'Temukan cerita di setiap perjalanan',
-                              style: TextStyle(
-                                color: Color(0xFFE3E9DF),
-                                fontSize: 13,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        FadeTransition(
-                          opacity: _loadingFade,
-                          child: SlideTransition(
-                            position: _loadingOffset,
-                            child: Column(
-                              children: [
-                                const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFFB5D8A8),
-                                      ),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      'Memuat aplikasi...',
-                                      style: TextStyle(
-                                        color: Color(0xFFD9EADB),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                const _SplashStartHint(),
-                                if (_startupError != null) ...[
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'Layanan gagal disiapkan. Periksa koneksi, lalu buka ulang aplikasi.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Color(0xFFFFD8C8),
-                                      fontSize: 11,
-                                    ),
+                      ),
+                      const SizedBox(height: 24),
+                      FadeTransition(
+                        opacity: _loadingFade,
+                        child: SlideTransition(
+                          position: _loadingOffset,
+                          child: _startupError == null
+                              ? const SizedBox(
+                                  width: 17,
+                                  height: 17,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    color: Color(0xFFB5D8A8),
                                   ),
-                                ],
-                              ],
-                            ),
-                          ),
+                                )
+                              : const Text(
+                                  'Layanan gagal disiapkan. Periksa koneksi, lalu buka ulang aplikasi.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Color(0xFFFFD8C8),
+                                    fontSize: 11,
+                                  ),
+                                ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 28,
-              child: FadeTransition(
-                opacity: _taglineFade,
-                child: const Text(
-                  'PAYAKUMBUH • LIMA PULUH KOTA',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xD9FFFFFF),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1157,14 +1026,10 @@ class _SplashScreenState extends State<SplashScreen>
 }
 
 class _SplashBackdropPainter extends CustomPainter {
-  const _SplashBackdropPainter({this.offset = Offset.zero});
-
-  final Offset offset;
+  const _SplashBackdropPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(offset.dx * 0.22, offset.dy * 0.22);
     final width = size.width;
     final height = size.height;
     final compassCenter = Offset(width * 0.84, height * 0.2);
@@ -1237,38 +1102,10 @@ class _SplashBackdropPainter extends CustomPainter {
           end: Alignment.bottomCenter,
         ).createShader(Offset.zero & size),
     );
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _SplashBackdropPainter oldDelegate) =>
-      offset != oldDelegate.offset;
-}
-
-class _SplashStartHint extends StatelessWidget {
-  const _SplashStartHint();
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0.72, end: 1),
-    duration: const Duration(milliseconds: 900),
-    curve: Curves.easeInOut,
-    builder: (context, value, child) => Opacity(
-      opacity: value,
-      child: Transform.scale(scale: 0.96 + value * 0.04, child: child),
-    ),
-    child: const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.touch_app_rounded, color: Color(0xFFC5E4C2), size: 15),
-        SizedBox(width: 7),
-        Text(
-          'Ketuk di mana saja untuk mulai',
-          style: TextStyle(color: Color(0xFFC5E4C2), fontSize: 11),
-        ),
-      ],
-    ),
-  );
+  bool shouldRepaint(covariant _SplashBackdropPainter oldDelegate) => false;
 }
 
 class _HomeLoadingView extends StatefulWidget {
@@ -1297,11 +1134,12 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final wide = screenWidth >= 900;
     final horizontalPadding = screenWidth >= 700 ? 28.0 : 20.0;
-    final contentWidth = math.min(screenWidth - horizontalPadding * 2, 760.0);
+    final contentWidth = math.min(screenWidth, 680.0);
 
     return Scaffold(
       backgroundColor: scheme.surface,
       body: SafeArea(
+        bottom: wide,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -1312,123 +1150,63 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
                 child: AnimatedBuilder(
                   animation: _shimmer,
                   builder: (context, _) => SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPadding,
-                      18,
-                      horizontalPadding,
-                      24,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 42,
-                              height: 42,
-                              radius: 14,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _HomeSkeletonBlock(
-                                    shimmer: _shimmer.value,
-                                    width: 142,
-                                    height: 13,
-                                  ),
-                                  const SizedBox(height: 7),
-                                  _HomeSkeletonBlock(
-                                    shimmer: _shimmer.value,
-                                    width: 104,
-                                    height: 7,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 34,
-                              height: 34,
-                              radius: 17,
-                            ),
-                            const SizedBox(width: 10),
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 34,
-                              height: 34,
-                              radius: 17,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 22),
-                        Row(
-                          children: [
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 86,
-                              height: 8,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _HomeSkeletonBlock(
-                                shimmer: _shimmer.value,
-                                width: double.infinity,
-                                height: 34,
-                                radius: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 22),
-                        Row(
-                          children: [
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 126,
-                              height: 15,
-                            ),
-                            const Spacer(),
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 58,
-                              height: 8,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          height: 84,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: 6,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 14),
-                            itemBuilder: (context, index) => Column(
-                              children: [
-                                _HomeSkeletonBlock(
-                                  shimmer: _shimmer.value,
-                                  width: 52,
-                                  height: 52,
-                                  radius: 26,
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontalPadding,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        BrandWordmark(
+                                          text: 'Halo,',
+                                          fontSize: 23,
+                                          letterSpacing: 0,
+                                        ),
+                                        const SizedBox(width: 7),
+                                        _HomeSkeletonBlock(
+                                          shimmer: _shimmer.value,
+                                          width: 104,
+                                          height: 13,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Jelajahi pesona Luak Limopuluah',
+                                      style: TextStyle(
+                                        color: scheme.onSurfaceVariant,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
-                                _HomeSkeletonBlock(
-                                  shimmer: _shimmer.value,
-                                  width: 42,
-                                  height: 6,
-                                  radius: 3,
-                                ),
-                              ],
-                            ),
+                              ),
+                              _loadingHeaderIcon(scheme, Icons.search_rounded),
+                              const SizedBox(width: 8),
+                              _loadingHeaderIcon(
+                                scheme,
+                                Icons.notifications_none_rounded,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 24),
                         SizedBox(
-                          height: 32,
+                          height: 34,
                           child: ListView(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: horizontalPadding,
+                            ),
                             scrollDirection: Axis.horizontal,
                             children: [
                               for (final width in [76.0, 65.0, 112.0, 82.0])
@@ -1444,15 +1222,64 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        _HomeSkeletonCard(
-                          shimmer: _shimmer.value,
-                          width: contentWidth,
+                        const SizedBox(height: 34),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            'Cerita di sekitar',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 104,
+                          child: ListView.separated(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: horizontalPadding,
+                            ),
+                            scrollDirection: Axis.horizontal,
+                            itemCount: 6,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 14),
+                            itemBuilder: (context, index) => Column(
+                              children: [
+                                _HomeSkeletonBlock(
+                                  shimmer: _shimmer.value,
+                                  width: 56,
+                                  height: 56,
+                                  radius: 28,
+                                ),
+                                const SizedBox(height: 8),
+                                _HomeSkeletonBlock(
+                                  shimmer: _shimmer.value,
+                                  width: 46,
+                                  height: 6,
+                                  radius: 3,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: _HomeSkeletonCard(
+                              shimmer: _shimmer.value,
+                              width: contentWidth,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 16),
-                        _HomeSkeletonCard(
-                          shimmer: _shimmer.value,
-                          width: contentWidth,
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: _HomeSkeletonCard(
+                              shimmer: _shimmer.value,
+                              width: contentWidth,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -1465,45 +1292,46 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
       ),
       bottomNavigationBar: wide
           ? null
-          : AnimatedBuilder(
-              animation: _shimmer,
-              builder: (context, _) => Container(
-                margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  children: [
-                    for (var index = 0; index < 4; index++)
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 18,
-                              height: 18,
-                              radius: 6,
-                            ),
-                            const SizedBox(height: 6),
-                            _HomeSkeletonBlock(
-                              shimmer: _shimmer.value,
-                              width: 34,
-                              height: 5,
-                              radius: 3,
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+          : IgnorePointer(
+              child: _AnimatedBottomNavigationBar(
+                selectedIndex: 0,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Feed',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.explore_outlined),
+                    selectedIcon: Icon(Icons.explore_rounded),
+                    label: 'Jelajah',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.location_on_outlined),
+                    selectedIcon: Icon(Icons.location_on_rounded),
+                    label: 'Peta Spot',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: 'Profil',
+                  ),
+                ],
+                onDestinationSelected: (_) {},
               ),
             ),
     );
   }
+
+  Widget _loadingHeaderIcon(ColorScheme scheme, IconData icon) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Icon(icon, size: 20, color: scheme.onSurface),
+  );
 }
 
 class _HomeSkeletonCard extends StatelessWidget {
@@ -1515,107 +1343,117 @@ class _HomeSkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 700;
     final contentWidth = math.max(0.0, width - 32);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      margin: EdgeInsets.symmetric(horizontal: compact ? 0 : 16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(compact ? 0 : 20),
+        border: compact ? null : Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _HomeSkeletonBlock(
-                shimmer: shimmer,
-                width: 38,
-                height: 38,
-                radius: 19,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+            child: Row(
+              children: [
+                _HomeSkeletonBlock(
+                  shimmer: shimmer,
+                  width: 40,
+                  height: 40,
+                  radius: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _HomeSkeletonBlock(
+                        shimmer: shimmer,
+                        width: math.min(contentWidth * 0.42, 170),
+                        height: 8,
+                        radius: 4,
+                      ),
+                      const SizedBox(height: 7),
+                      _HomeSkeletonBlock(
+                        shimmer: shimmer,
+                        width: math.min(contentWidth * 0.56, 205),
+                        height: 6,
+                        radius: 3,
+                      ),
+                    ],
+                  ),
+                ),
+                _HomeSkeletonBlock(
+                  shimmer: shimmer,
+                  width: 24,
+                  height: 10,
+                  radius: 5,
+                ),
+              ],
+            ),
+          ),
+          AspectRatio(
+            aspectRatio: compact ? 1 : 1.18,
+            child: _HomeSkeletonBlock(
+              shimmer: shimmer,
+              width: double.infinity,
+              height: double.infinity,
+              radius: 0,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
+                    for (var index = 0; index < 3; index++) ...[
+                      _HomeSkeletonBlock(
+                        shimmer: shimmer,
+                        width: 24,
+                        height: 24,
+                        radius: 12,
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    const Spacer(),
                     _HomeSkeletonBlock(
                       shimmer: shimmer,
-                      width: math.min(contentWidth * 0.42, 170),
-                      height: 8,
-                      radius: 4,
-                    ),
-                    const SizedBox(height: 7),
-                    _HomeSkeletonBlock(
-                      shimmer: shimmer,
-                      width: math.min(contentWidth * 0.27, 105),
-                      height: 6,
-                      radius: 3,
+                      width: 24,
+                      height: 24,
+                      radius: 12,
                     ),
                   ],
                 ),
-              ),
-              _HomeSkeletonBlock(
-                shimmer: shimmer,
-                width: 22,
-                height: 8,
-                radius: 4,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _HomeSkeletonBlock(
-            shimmer: shimmer,
-            width: double.infinity,
-            height: 176,
-            radius: 14,
-          ),
-          const SizedBox(height: 14),
-          _HomeSkeletonBlock(
-            shimmer: shimmer,
-            width: double.infinity,
-            height: 8,
-            radius: 4,
-          ),
-          const SizedBox(height: 8),
-          _HomeSkeletonBlock(
-            shimmer: shimmer,
-            width: contentWidth * 0.74,
-            height: 7,
-            radius: 4,
-          ),
-          const SizedBox(height: 8),
-          _HomeSkeletonBlock(
-            shimmer: shimmer,
-            width: contentWidth * 0.48,
-            height: 7,
-            radius: 4,
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _HomeSkeletonBlock(
-                shimmer: shimmer,
-                width: 48,
-                height: 8,
-                radius: 4,
-              ),
-              const SizedBox(width: 18),
-              _HomeSkeletonBlock(
-                shimmer: shimmer,
-                width: 48,
-                height: 8,
-                radius: 4,
-              ),
-              const Spacer(),
-              _HomeSkeletonBlock(
-                shimmer: shimmer,
-                width: 28,
-                height: 8,
-                radius: 4,
-              ),
-            ],
+                const SizedBox(height: 12),
+                _HomeSkeletonBlock(
+                  shimmer: shimmer,
+                  width: contentWidth * 0.88,
+                  height: 9,
+                  radius: 4,
+                ),
+                const SizedBox(height: 8),
+                _HomeSkeletonBlock(
+                  shimmer: shimmer,
+                  width: contentWidth,
+                  height: 8,
+                  radius: 4,
+                ),
+                const SizedBox(height: 7),
+                _HomeSkeletonBlock(
+                  shimmer: shimmer,
+                  width: contentWidth * 0.68,
+                  height: 8,
+                  radius: 4,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1658,87 +1496,6 @@ class _HomeSkeletonBlock extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SplashOrb extends StatefulWidget {
-  const _SplashOrb({
-    required this.size,
-    this.parallax = Offset.zero,
-    this.top,
-    this.right,
-    this.bottom,
-    this.left,
-  });
-
-  final double size;
-  final Offset parallax;
-  final double? top;
-  final double? right;
-  final double? bottom;
-  final double? left;
-
-  @override
-  State<_SplashOrb> createState() => _SplashOrbState();
-}
-
-class _SplashOrbState extends State<_SplashOrb>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3600),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    top: widget.top,
-    right: widget.right,
-    bottom: widget.bottom,
-    left: widget.left,
-    child: TweenAnimationBuilder<Offset>(
-      tween: Tween(end: widget.parallax),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-      builder: (context, offset, child) =>
-          Transform.translate(offset: offset, child: child),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final motion = Curves.easeInOutSine.transform(_controller.value);
-          return Opacity(
-            opacity: 0.55 + motion * 0.35,
-            child: Transform.scale(scale: 0.94 + motion * 0.12, child: child),
-          );
-        },
-        child: Container(
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.07),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.04),
-                blurRadius: 48,
-                spreadRadius: 8,
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class LuakExplorerApp extends StatefulWidget {
@@ -3000,7 +2757,6 @@ class _ExplorerShellState extends State<ExplorerShell>
     final pages = [
       FeedPage(
         spots: _spots,
-        districts: _districts,
         stories: _stories,
         saved: _saved,
         greetingName: jsonString(_profile?['nama']).isNotEmpty
@@ -3923,7 +3679,6 @@ class _BottomNavigationItem extends StatelessWidget {
 class FeedPage extends StatefulWidget {
   const FeedPage({
     required this.spots,
-    required this.districts,
     required this.stories,
     required this.saved,
     required this.greetingName,
@@ -3941,7 +3696,6 @@ class FeedPage extends StatefulWidget {
   });
 
   final List<Spot> spots;
-  final List<Map<String, dynamic>> districts;
   final List<Story> stories;
   final Set<String> saved;
   final String greetingName;
@@ -3962,43 +3716,12 @@ class FeedPage extends StatefulWidget {
 
 class _FeedPageState extends State<FeedPage> {
   int _category = 0;
-  String _selectedCity = 'Payakumbuh';
 
   @override
   Widget build(BuildContext context) {
     final stories = widget.stories;
     final horizontal = MediaQuery.sizeOf(context).width >= 700 ? 28.0 : 20.0;
-    final cityDistricts = <String, Set<int>>{};
-    for (final district in widget.districts) {
-      final city = asJsonMap(district['kabupaten_kota']);
-      final cityName = jsonString(city?['nama']);
-      final districtId = jsonInt(district['id']);
-      if (cityName.isNotEmpty && districtId != null) {
-        cityDistricts.putIfAbsent(cityName, () => <int>{}).add(districtId);
-      }
-    }
-    final cityOptions = [
-      'Semua wilayah',
-      ...cityDistricts.keys.map(_cityDisplayName).toSet().toList()..sort(),
-    ];
-    final activeCity = cityOptions.contains(_selectedCity)
-        ? _selectedCity
-        : cityOptions.first;
-    Set<int>? activeDistrictIds;
-    if (activeCity != 'Semua wilayah') {
-      for (final entry in cityDistricts.entries) {
-        if (_cityDisplayName(entry.key) == activeCity) {
-          activeDistrictIds = entry.value;
-          break;
-        }
-      }
-    }
     final feedSpots = widget.spots.where((spot) {
-      final matchesCity =
-          activeDistrictIds == null ||
-          (spot.districtId != null &&
-              activeDistrictIds.contains(spot.districtId));
-      if (!matchesCity) return false;
       if (_category == 2) {
         return spot.category.toLowerCase().contains('kuliner');
       }
@@ -4085,140 +3808,21 @@ class _FeedPageState extends State<FeedPage> {
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 0),
+            padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 12),
             sliver: SliverToBoxAdapter(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Keep the region row compact on phones and narrow tablet
-                  // previews so the status chip never pushes the dropdown out.
-                  final compact = constraints.maxWidth < 760;
-                  return Row(
-                    children: [
-                      Icon(
-                        Icons.explore,
-                        size: 16,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Menjelajah sekitar',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Container(
-                          height: 34,
-                          padding: const EdgeInsets.only(left: 10, right: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .outlineVariant,
-                            ),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: activeCity,
-                              isDense: true,
-                              borderRadius: BorderRadius.circular(16),
-                              dropdownColor: Theme.of(context)
-                                  .colorScheme
-                                  .surface,
-                              elevation: 8,
-                              menuMaxHeight: 260,
-                              icon: Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 17,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              items: cityOptions
-                                  .map(
-                                    (city) => DropdownMenuItem<String>(
-                                      value: city,
-                                      child: Container(
-                                        width: 168,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 9,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: city == activeCity
-                                              ? Theme.of(context)
-                                                    .colorScheme
-                                                    .secondaryContainer
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                city,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            if (city == activeCity)
-                                              Icon(
-                                                Icons.check_rounded,
-                                                size: 16,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              selectedItemBuilder: (context) => cityOptions
-                                  .map(
-                                    (city) => Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        city,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (city) {
-                                if (city != null)
-                                  setState(() => _selectedCity = city);
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (!compact) ...[
-                        const SizedBox(width: 8),
-                        _tag(
-                          'Sumatera Barat',
-                          const Color(0xFFE8F1E8),
-                          _forest,
-                        ),
-                      ],
-                    ],
-                  );
-                },
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip('Untuk Anda', 0),
+                    const SizedBox(width: 8),
+                    _filterChip('Terbaru', 1),
+                    const SizedBox(width: 8),
+                    _filterChip('Kuliner Autentik', 2),
+                    const SizedBox(width: 8),
+                    _filterChip('Spot Alam', 3),
+                  ],
+                ),
               ),
             ),
           ),
@@ -4231,11 +3835,6 @@ class _FeedPageState extends State<FeedPage> {
                     Text(
                       'Cerita di sekitar',
                       style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: widget.onExplore,
-                      child: const Text('Lihat semua'),
                     ),
                   ],
                 ),
@@ -4267,25 +3866,6 @@ class _FeedPageState extends State<FeedPage> {
               ),
             ),
           ],
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 12),
-            sliver: SliverToBoxAdapter(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _filterChip('Untuk Anda', 0),
-                    const SizedBox(width: 8),
-                    _filterChip('Terbaru', 1),
-                    const SizedBox(width: 8),
-                    _filterChip('Kuliner Autentik', 2),
-                    const SizedBox(width: 8),
-                    _filterChip('Spot Alam', 3),
-                  ],
-                ),
-              ),
-            ),
-          ),
           if (feedSpots.isEmpty)
             const SliverToBoxAdapter(
               child: Padding(
@@ -4304,7 +3884,7 @@ class _FeedPageState extends State<FeedPage> {
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 760),
+                        constraints: const BoxConstraints(maxWidth: 680),
                         child: _FeedPost(
                           spot: feedSpots[index],
                           isSaved: widget.saved.contains(feedSpots[index].id),
@@ -7477,6 +7057,7 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
 
   Future<void> _editSpot() async {
     final districts = await widget.repository.getDistricts();
+    if (!mounted) return;
     final name = TextEditingController(text: widget.spot.name);
     final summary = TextEditingController(text: widget.spot.description);
     final latitude = TextEditingController(
@@ -7794,11 +7375,12 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
             mediaTypeId: 1,
           );
         }
-        if (mounted)
+        if (mounted) {
           _showMessage(
             context,
             'Spot diperbarui dan menunggu verifikasi ulang.',
           );
+        }
         await widget.onDataChanged();
       } on Exception catch (error) {
         if (mounted) _showMessage(context, 'Edit spot gagal: $error');
@@ -9096,10 +8678,6 @@ String _timeAgo(DateTime dateTime) {
   if (difference.inHours < 24) return '${difference.inHours} jam lalu';
   if (difference.inDays < 30) return '${difference.inDays} hari lalu';
   return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
-}
-
-String _cityDisplayName(String name) {
-  return name.replaceFirst(RegExp(r'^(Kota|Kabupaten)\s+'), '');
 }
 
 Future<void> _showTipsSheet(
