@@ -33,12 +33,6 @@ import 'widgets/swipe_actions_card.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _configureAndroidPhotoPicker();
-  try {
-    await Motion.instance.initialize();
-  } catch (error, stackTrace) {
-    debugPrint('Motion initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
   const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://vuycmgoxepxwxemkiwpt.supabase.co',
@@ -52,9 +46,6 @@ Future<void> main() async {
       ? supabasePublishableKey
       : supabaseAnonKey;
   final configured = supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
-  if (configured) {
-    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
-  }
   final preferences = await SharedPreferences.getInstance();
   final savedTheme = preferences.getString('app_theme_mode');
   final initialThemeMode = switch (savedTheme) {
@@ -67,8 +58,28 @@ Future<void> main() async {
       configured: configured,
       preferences: preferences,
       initialThemeMode: initialThemeMode,
+      initializeBackend: () async {
+        if (configured) {
+          await Supabase.initialize(
+            url: supabaseUrl,
+            publishableKey: supabaseKey,
+          );
+        }
+      },
     ),
   );
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_initializeMotion());
+  });
+}
+
+Future<void> _initializeMotion() async {
+  try {
+    await Motion.instance.initialize();
+  } catch (error, stackTrace) {
+    debugPrint('Motion initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 }
 
 const _forest = Color(0xFF174A36);
@@ -736,11 +747,13 @@ class SplashScreen extends StatefulWidget {
   const SplashScreen({
     required this.configured,
     required this.onThemeModeChanged,
+    required this.initializeBackend,
     super.key,
   });
 
   final bool configured;
   final ValueChanged<ThemeMode> onThemeModeChanged;
+  final Future<void> Function() initializeBackend;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -763,11 +776,23 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<Offset> _loadingOffset;
   Timer? _timer;
   bool _opening = false;
+  Object? _startupError;
+  late final Future<void> _startup;
   Offset _pointerOffset = Offset.zero;
 
   @override
   void initState() {
     super.initState();
+    _startup = widget.initializeBackend();
+    unawaited(
+      _startup.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('Backend initialization failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        },
+      ),
+    );
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -839,10 +864,19 @@ class _SplashScreenState extends State<SplashScreen>
     _timer = Timer(const Duration(milliseconds: 3400), _openApp);
   }
 
-  void _openApp() {
+  Future<void> _openApp() async {
     if (!mounted || _opening) return;
     _opening = true;
     _timer?.cancel();
+    try {
+      await _startup;
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _startupError = error);
+      _opening = false;
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 520),
@@ -1076,6 +1110,17 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                                 const SizedBox(height: 14),
                                 const _SplashStartHint(),
+                                if (_startupError != null) ...[
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Layanan gagal disiapkan. Periksa koneksi, lalu buka ulang aplikasi.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Color(0xFFFFD8C8),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1701,12 +1746,14 @@ class LuakExplorerApp extends StatefulWidget {
     required this.configured,
     required this.preferences,
     required this.initialThemeMode,
+    required this.initializeBackend,
     super.key,
   });
 
   final bool configured;
   final SharedPreferences preferences;
   final ThemeMode initialThemeMode;
+  final Future<void> Function() initializeBackend;
 
   @override
   State<LuakExplorerApp> createState() => _LuakExplorerAppState();
@@ -2210,6 +2257,7 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
     home: SplashScreen(
       configured: widget.configured,
       onThemeModeChanged: _setThemeMode,
+      initializeBackend: widget.initializeBackend,
     ),
   );
 }
@@ -2234,6 +2282,8 @@ class _ExplorerShellState extends State<ExplorerShell>
   Timer? _railHoverTimer;
   late final AnimationController _tabTransitionController;
   bool _tabTransitioning = false;
+  bool _transitioningIn = true;
+  double _transitionDirection = 1;
   int _tab = 0;
   bool _railExtended = false;
   AppRole _role = AppRole.penjelajah;
@@ -2261,17 +2311,22 @@ class _ExplorerShellState extends State<ExplorerShell>
   Future<void> _selectTab(int index) async {
     if (index == _tab || index < 0 || _tabTransitioning) return;
     _tabTransitioning = true;
+    _transitionDirection = index > _tab ? 1 : -1;
+    _transitioningIn = false;
     try {
       await _tabTransitionController.animateTo(
-        0.35,
-        duration: const Duration(milliseconds: 140),
+        0,
+        duration: const Duration(milliseconds: 100),
         curve: Curves.easeInCubic,
       );
       if (!mounted) return;
-      setState(() => _tab = index);
+      setState(() {
+        _tab = index;
+        _transitioningIn = true;
+      });
       await _tabTransitionController.animateTo(
         1,
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
       );
     } on TickerCanceled {
@@ -2973,7 +3028,7 @@ class _ExplorerShellState extends State<ExplorerShell>
           }
           _showTipsSheet(context, _repository, spot, onSubmitted: _loadData);
         },
-        onExplore: () => setState(() => _tab = 1),
+        onExplore: () => _selectTab(1),
         onNotifications: () {
           if (widget.isGuest) {
             _requestRegistration();
@@ -3129,10 +3184,13 @@ class _ExplorerShellState extends State<ExplorerShell>
           animation: _tabTransitionController,
           builder: (context, child) {
             final progress = _tabTransitionController.value;
+            final offsetDirection = _transitioningIn
+                ? _transitionDirection
+                : -_transitionDirection;
             return Opacity(
-              opacity: 0.55 + progress * 0.45,
+              opacity: progress,
               child: Transform.translate(
-                offset: Offset(0, 10 * (1 - progress)),
+                offset: Offset(offsetDirection * 12 * (1 - progress), 0),
                 child: Transform.scale(
                   scale: 0.985 + progress * 0.015,
                   child: child,
@@ -3337,7 +3395,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                             final item = destinations[index];
                                             final selected = _tab == index;
                                             final selectedBackground =
-                                                scheme.secondaryContainer;
+                                                scheme.primary;
                                             return Padding(
                                               padding: const EdgeInsets.only(
                                                 bottom: 8,
@@ -3470,7 +3528,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                                           data: IconThemeData(
                                                                             color:
                                                                                 selected
-                                                                                ? scheme.primary
+                                                                                ? scheme.onPrimary
                                                                                 : scheme.onSurfaceVariant,
                                                                           ),
                                                                           child:
@@ -3516,7 +3574,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                                             overflow:
                                                                                 TextOverflow.ellipsis,
                                                                             style: TextStyle(
-                                                                              color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+                                                                              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
                                                                               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                                                                               letterSpacing: selected ? 0.1 : 0,
                                                                             ),
@@ -3547,7 +3605,11 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                                       : 0,
                                                                   decoration: BoxDecoration(
                                                                     color: scheme
-                                                                        .primary,
+                                                                        .onPrimary
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              0.72,
+                                                                        ),
                                                                     borderRadius:
                                                                         BorderRadius.circular(
                                                                           4,
@@ -3774,10 +3836,10 @@ class _BottomNavigationItem extends StatelessWidget {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  scheme.primaryContainer,
+                                  scheme.primary,
                                   Color.alphaBlend(
-                                    scheme.primary.withValues(alpha: 0.06),
-                                    scheme.primaryContainer,
+                                    scheme.secondary.withValues(alpha: 0.16),
+                                    scheme.primary,
                                   ),
                                 ],
                               )
@@ -3816,7 +3878,7 @@ class _BottomNavigationItem extends StatelessWidget {
                             data: IconThemeData(
                               size: 20,
                               color: selected
-                                  ? scheme.onPrimaryContainer
+                                  ? scheme.onPrimary
                                   : scheme.onSurfaceVariant,
                             ),
                             child: selected

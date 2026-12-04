@@ -392,7 +392,8 @@ class _AdminPageState extends State<AdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 600;
+    final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 760;
     final pages = [
       AdminDashboardPage(repository: widget.repository),
       CuratorVerificationPage(
@@ -415,33 +416,180 @@ class _AdminPageState extends State<AdminPage> {
       if (compact) Navigator.of(context).pop();
     }
 
+    Widget sectionList({required EdgeInsets padding}) => ListView.separated(
+      padding: padding,
+      itemCount: _sections.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 6),
+      itemBuilder: (context, index) {
+        final section = _sections[index];
+        final selected = _section == index;
+        return Tooltip(
+          message: section.label,
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: section.label,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => selectSection(index),
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? scheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected
+                          ? scheme.primary.withValues(alpha: 0.18)
+                          : Colors.transparent,
+                    ),
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: 0.14),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        section.icon,
+                        size: 20,
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          section.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected
+                                ? scheme.onPrimary
+                                : scheme.onSurface,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      if (selected) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 17,
+                          color: scheme.onPrimary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    Widget adminHeader() => Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primary,
+            Color.alphaBlend(
+              scheme.secondary.withValues(alpha: 0.18),
+              scheme.primary,
+            ),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: scheme.onPrimary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: scheme.onPrimary.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Icon(
+              Icons.admin_panel_settings_rounded,
+              color: scheme.onPrimary,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'PANEL ADMIN',
+                  style: TextStyle(
+                    color: scheme.onPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Kelola Luak Explorer',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: scheme.onPrimary.withValues(alpha: 0.82),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(title: Text(_sections[_section].label)),
       drawer: compact
           ? Drawer(
+              backgroundColor: scheme.surface,
               child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 20, 16, 16),
-                      child: Text(
-                        'MENU ADMIN',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                  child: Column(
+                    children: [
+                      adminHeader(),
+                      const SizedBox(height: 12),
+                      Divider(
+                        height: 1,
+                        color: scheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
+                      Expanded(
+                        child: sectionList(
+                          padding: const EdgeInsets.only(top: 12),
                         ),
                       ),
-                    ),
-                    for (var index = 0; index < _sections.length; index++)
-                      ListTile(
-                        selected: _section == index,
-                        leading: Icon(_sections[index].icon),
-                        title: Text(_sections[index].label),
-                        onTap: () => selectSection(index),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             )
@@ -449,17 +597,41 @@ class _AdminPageState extends State<AdminPage> {
       body: Row(
         children: [
           if (!compact)
-            NavigationRail(
-              selectedIndex: _section,
-              labelType: NavigationRailLabelType.all,
-              onDestinationSelected: selectSection,
-              destinations: [
-                for (final section in _sections)
-                  NavigationRailDestination(
-                    icon: Icon(section.icon),
-                    label: Text(section.label),
+            Container(
+              width: 252,
+              margin: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: scheme.outlineVariant),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.08),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
-              ],
+                ],
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: adminHeader(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                    child: Divider(
+                      height: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  Expanded(
+                    child: sectionList(
+                      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
           Expanded(
             child: IndexedStack(index: _section, children: pages),
