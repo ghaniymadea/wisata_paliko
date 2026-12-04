@@ -20,6 +20,12 @@ dependencies:
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.2
   flutter_web_scroll: 1.0.1
+  video_player: ^2.14.1
+  image_picker: ^1.2.4
+  camera: ^0.12.2
+  camera_windows: ^0.3.1
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
 
 dependency_overrides:
   motion:

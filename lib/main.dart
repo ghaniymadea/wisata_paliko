@@ -3,8 +3,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:camera/camera.dart' as camera;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:motion/motion.dart';
@@ -12,6 +18,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import 'auth/auth_gate.dart';
 import 'data/explorer_repository.dart';
@@ -25,6 +32,7 @@ import 'widgets/swipe_actions_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _configureAndroidPhotoPicker();
   try {
     await Motion.instance.initialize();
   } catch (error, stackTrace) {
@@ -76,6 +84,128 @@ const _nightSage = Color(0xFFA5D59A);
 const _nightEucalyptus = Color(0xFF8FBEA8);
 const _nightMint = Color(0xFF84D3C0);
 const _nightOutline = Color(0xFF3A4A3E);
+
+void _configureAndroidPhotoPicker() {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  final platform = ImagePickerPlatform.instance;
+  if (platform is! ImagePickerAndroid) {
+    throw StateError('Implementasi Android Photo Picker tidak tersedia.');
+  }
+  platform.useAndroidPhotoPicker = true;
+}
+
+bool _isVideoFileName(String fileName) {
+  final extension = fileName.toLowerCase().split('.').last;
+  return const {'mp4', 'mov', 'm4v', 'webm'}.contains(extension);
+}
+
+class SelectedSpotMedia {
+  const SelectedSpotMedia({
+    required this.name,
+    required this.readAsBytes,
+    required this.isVideo,
+    required this.contentType,
+    this.sizeBytes,
+  });
+
+  final String name;
+  final Future<Uint8List> Function() readAsBytes;
+  final bool isVideo;
+  final String contentType;
+  final int? sizeBytes;
+
+  factory SelectedSpotMedia.fromPlatformFile(PlatformFile file) =>
+      SelectedSpotMedia(
+        name: file.name,
+        readAsBytes: file.readAsBytes,
+        isVideo: _isVideoFileName(file.name),
+        contentType: _mediaContentType(file.name),
+        sizeBytes: file.lengthSync(),
+      );
+
+  factory SelectedSpotMedia.fromXFile(XFile file, {String? mimeTypeOverride}) {
+    final suppliedContentType = (mimeTypeOverride ?? file.mimeType ?? '')
+        .split(';')
+        .first;
+    final contentType = suppliedContentType.isEmpty
+        ? _mediaContentType(file.name)
+        : suppliedContentType;
+    final hasExtension = file.name.contains('.');
+    final name = hasExtension
+        ? file.name
+        : '${file.name}.${_mediaExtensionForContentType(contentType)}';
+    return SelectedSpotMedia(
+      name: name,
+      readAsBytes: file.readAsBytes,
+      isVideo: contentType.startsWith('video/') || _isVideoFileName(name),
+      contentType: contentType,
+    );
+  }
+}
+
+String _mediaExtensionForContentType(String contentType) =>
+    switch (contentType.toLowerCase()) {
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      'image/heic' => 'heic',
+      'image/heif' => 'heif',
+      'video/mp4' => 'mp4',
+      'video/quicktime' => 'mov',
+      'video/webm' => 'webm',
+      _ => 'jpg',
+    };
+
+String _mediaContentType(String fileName) {
+  final extension = fileName.toLowerCase().split('.').last;
+  return switch (extension) {
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    'gif' => 'image/gif',
+    'heic' => 'image/heic',
+    'heif' => 'image/heif',
+    'mp4' || 'm4v' => 'video/mp4',
+    'mov' => 'video/quicktime',
+    'webm' => 'video/webm',
+    _ => 'application/octet-stream',
+  };
+}
+
+Future<SelectedSpotMedia?> _openSpotCamera(
+  BuildContext context, {
+  required bool recordVideo,
+}) async {
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    final picker = ImagePicker();
+    final file = recordVideo
+        ? await picker.pickVideo(source: ImageSource.camera)
+        : await picker.pickImage(source: ImageSource.camera);
+    if (file == null) return null;
+    return SelectedSpotMedia.fromXFile(
+      file,
+      mimeTypeOverride: recordVideo ? null : 'image/jpeg',
+    );
+  }
+
+  final navigator = Navigator.of(context);
+  final cameras = await camera.availableCameras();
+  if (!navigator.mounted) return null;
+  if (cameras.isEmpty) {
+    throw camera.CameraException(
+      'noCamera',
+      'Perangkat ini tidak memiliki kamera yang tersedia.',
+    );
+  }
+  return navigator.push<SelectedSpotMedia>(
+    MaterialPageRoute<SelectedSpotMedia>(
+      builder: (_) =>
+          _SpotCameraCapturePage(cameras: cameras, recordVideo: recordVideo),
+    ),
+  );
+}
 
 Future<void> _openGoogleMaps(BuildContext context, Spot spot) async {
   final latitude = spot.latitude;
@@ -2792,6 +2922,9 @@ class _ExplorerShellState extends State<ExplorerShell>
         districts: _districts,
         stories: _stories,
         saved: _saved,
+        greetingName: jsonString(_profile?['nama']).isNotEmpty
+            ? jsonString(_profile?['nama'])
+            : 'Penjelajah',
         canAddStory: !widget.isGuest,
         onSave: _toggleSaved,
         onLike: _toggleLike,
@@ -2844,8 +2977,7 @@ class _ExplorerShellState extends State<ExplorerShell>
               required categoryId,
               latitude,
               longitude,
-              imageBytes,
-              imageName,
+              required mediaFiles,
             }) async {
               if (widget.isGuest) {
                 _requestRegistration();
@@ -2860,13 +2992,21 @@ class _ExplorerShellState extends State<ExplorerShell>
                 latitude: latitude,
                 longitude: longitude,
               );
-              if (imageBytes is Uint8List && imageName is String) {
+              final photoCoverIndex = mediaFiles.indexWhere(
+                (file) => !file.isVideo,
+              );
+              final coverIndex = photoCoverIndex < 0 ? 0 : photoCoverIndex;
+              for (var index = 0; index < mediaFiles.length; index++) {
+                final file = mediaFiles[index];
+                final bytes = await file.readAsBytes();
                 await _repository.uploadSpotMedia(
                   spotId: spotId,
-                  bytes: imageBytes,
-                  fileName: imageName,
-                  contentType: 'image/*',
-                  mediaTypeId: 1,
+                  bytes: bytes,
+                  fileName: file.name,
+                  contentType: file.contentType,
+                  mediaTypeId: file.isVideo ? 2 : 1,
+                  isCover: index == coverIndex,
+                  position: index,
                 );
               }
               await _loadData();
@@ -3509,46 +3649,54 @@ class _AnimatedBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final activeFlex = destinations.length > 4 ? 4 : 3;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: scheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0x24173D2A),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color:
-                (Theme.of(context).brightness == Brightness.dark
-                        ? scheme.primary
-                        : _clay)
-                    .withValues(alpha: 0.08),
-            blurRadius: 2,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: Row(
-            children: [
-              for (var index = 0; index < destinations.length; index++)
-                Expanded(
-                  flex: selectedIndex == index ? activeFlex : 2,
-                  child: _BottomNavigationItem(
-                    destination: destinations[index],
-                    selected: selectedIndex == index,
-                    onTap: () => onDestinationSelected(index),
-                  ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                scheme.surface.withValues(alpha: isDark ? 0.96 : 0.93),
+                Color.alphaBlend(
+                  scheme.primary.withValues(alpha: isDark ? 0.12 : 0.055),
+                  scheme.surface,
                 ),
+              ],
+            ),
+            border: Border(
+              top: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.68),
+              ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: isDark ? 0.22 : 0.08),
+                blurRadius: 24,
+                offset: const Offset(0, -6),
+              ),
             ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+              child: Row(
+                children: [
+                  for (var index = 0; index < destinations.length; index++)
+                    Expanded(
+                      child: _BottomNavigationItem(
+                        destination: destinations[index],
+                        selected: selectedIndex == index,
+                        onTap: () => onDestinationSelected(index),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -3570,33 +3718,6 @@ class _BottomNavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = isDark
-        ? scheme.onSecondaryContainer
-        : scheme.onPrimaryContainer;
-    final activeBackground = isDark
-        ? scheme.secondaryContainer
-        : scheme.primaryContainer;
-    final icon = AnimatedScale(
-      scale: selected ? 1.06 : 1,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutBack,
-      child: IconTheme(
-        data: IconThemeData(
-          size: selected ? 20 : 22,
-          color: selected ? activeColor : scheme.onSurfaceVariant,
-        ),
-        child: selected
-            ? destination.selectedIcon ?? destination.icon
-            : destination.icon,
-      ),
-    );
-    final labelStyle = TextStyle(
-      color: selected ? activeColor : scheme.onSurfaceVariant,
-      fontSize: selected ? 11 : 9.5,
-      height: 1.1,
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-    );
 
     return Semantics(
       button: true,
@@ -3605,63 +3726,102 @@ class _BottomNavigationItem extends StatelessWidget {
       child: Tooltip(
         message: destination.label,
         child: SizedBox(
-          height: 58,
+          height: 62,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(18),
               child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  height: 48,
-                  padding: EdgeInsets.symmetric(horizontal: selected ? 9 : 2),
-                  decoration: BoxDecoration(
-                    color: selected ? activeBackground : Colors.transparent,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(scale: animation, child: child),
-                    ),
-                    child: selected
-                        ? Row(
-                            key: const ValueKey('selected'),
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              icon,
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  destination.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: labelStyle,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeInOutCubic,
+                      width: selected ? 44 : 40,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: selected ? null : Colors.transparent,
+                        gradient: selected
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  scheme.primaryContainer,
+                                  Color.alphaBlend(
+                                    scheme.primary.withValues(alpha: 0.06),
+                                    scheme.primaryContainer,
+                                  ),
+                                ],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.primary.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                        ),
+                        boxShadow: selected
+                            ? [
+                                BoxShadow(
+                                  color: scheme.primary.withValues(alpha: 0.1),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: animation,
+                                  child: child,
                                 ),
                               ),
-                            ],
-                          )
-                        : Column(
-                            key: const ValueKey('unselected'),
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              icon,
-                              const SizedBox(height: 2),
-                              Text(
-                                destination.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: labelStyle,
-                              ),
-                            ],
+                          child: IconTheme(
+                            key: ValueKey(selected),
+                            data: IconThemeData(
+                              size: 20,
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            child: selected
+                                ? destination.selectedIcon ?? destination.icon
+                                : destination.icon,
                           ),
-                  ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      style: TextStyle(
+                        color: selected
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                        fontSize: selected ? 10 : 9.5,
+                        height: 1.1,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      child: Text(
+                        destination.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -3678,6 +3838,7 @@ class FeedPage extends StatefulWidget {
     required this.districts,
     required this.stories,
     required this.saved,
+    required this.greetingName,
     required this.canAddStory,
     required this.onSave,
     required this.onLike,
@@ -3695,6 +3856,7 @@ class FeedPage extends StatefulWidget {
   final List<Map<String, dynamic>> districts;
   final List<Story> stories;
   final Set<String> saved;
+  final String greetingName;
   final bool canAddStory;
   final ValueChanged<Spot> onSave;
   final ValueChanged<Spot> onLike;
@@ -3764,36 +3926,52 @@ class _FeedPageState extends State<FeedPage> {
         primary: true,
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 8),
+            padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 10),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
-                  const _BrandMark(),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        BrandWordmark(
-                          text: 'Luak Explorer',
-                          fontSize: 20,
-                          letterSpacing: 0.1,
+                        Row(
+                          children: [
+                            BrandWordmark(
+                              text: 'Halo,',
+                              fontSize: 23,
+                              letterSpacing: 0,
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                widget.greetingName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
-                          'PAYAKUMBUH & 50 KOTA',
+                          'Jelajahi pesona Luak Limopuluah',
                           style: TextStyle(
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLow,
+                    ),
                     tooltip: 'Cari tempat',
                     onPressed: widget.onExplore,
                     icon: Icon(
@@ -3802,6 +3980,11 @@ class _FeedPageState extends State<FeedPage> {
                     ),
                   ),
                   IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLow,
+                    ),
                     tooltip: 'Notifikasi',
                     onPressed: widget.onNotifications,
                     icon: Icon(
@@ -4138,21 +4321,21 @@ class _FeedPost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFood = spot.category == 'Kuliner Legendaris';
+    final isCompact = MediaQuery.sizeOf(context).width < 700;
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: EdgeInsets.symmetric(horizontal: isCompact ? 0 : 16),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(isCompact ? 0 : 20),
+        border: isCompact ? null : Border.all(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(14, 5, 12, 5),
+            contentPadding: const EdgeInsets.fromLTRB(12, 3, 10, 3),
             leading: CircleAvatar(
               backgroundColor: scheme.secondaryContainer,
               child: Icon(Icons.person, color: scheme.primary),
@@ -4231,11 +4414,12 @@ class _FeedPost extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            onTap: onOpen,
-            child: AspectRatio(
-              aspectRatio: 1.18,
-              child: _NetworkPhoto(image: spot.image),
+          AspectRatio(
+            aspectRatio: isCompact ? 1 : 1.18,
+            child: _SpotMediaCarousel(
+              media: spot.media,
+              fallbackImage: spot.image,
+              onOpen: onOpen,
             ),
           ),
           Padding(
@@ -4277,44 +4461,75 @@ class _FeedPost extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  '${spot.name} — ${spot.description}',
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: spot.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      TextSpan(text: ' ${spot.description}'),
+                    ],
+                  ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, height: 1.45),
                 ),
                 const SizedBox(height: 9),
-                GestureDetector(
-                  onTap: isFood ? onTips : null,
+                Align(
+                  alignment: Alignment.centerLeft,
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        isFood ? Icons.lightbulb_outline : Icons.location_on,
-                        size: 14,
-                        color: isFood ? scheme.secondary : scheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
+                      TextButton(
+                        onPressed: onTips,
+                        style: TextButton.styleFrom(
+                          minimumSize: Size.zero,
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         child: Text(
-                          isFood ? 'Tips Warga Lokal · Tulis tips' : spot.area,
+                          spot.tipCount == 0
+                              ? 'Tulis tips pertama'
+                              : 'Lihat semua ${spot.tipCount} tips warga',
                           style: TextStyle(
-                            color: isFood
-                                ? scheme.secondary
-                                : scheme.onSurfaceVariant,
+                            color: scheme.onSurfaceVariant,
                             fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      Text(
-                        _timeAgo(spot.createdAt),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        spot.area,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: scheme.onSurfaceVariant,
                           fontSize: 10,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      _timeAgo(spot.createdAt),
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -4323,6 +4538,412 @@ class _FeedPost extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SpotMediaCarousel extends StatefulWidget {
+  const _SpotMediaCarousel({
+    required this.media,
+    required this.fallbackImage,
+    required this.onOpen,
+  });
+
+  final List<SpotMedia> media;
+  final String fallbackImage;
+  final VoidCallback onOpen;
+
+  @override
+  State<_SpotMediaCarousel> createState() => _SpotMediaCarouselState();
+}
+
+class _SpotMediaCarouselState extends State<_SpotMediaCarousel> {
+  var _pageIndex = 0;
+
+  @override
+  void didUpdateWidget(covariant _SpotMediaCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_pageIndex >= widget.media.length) _pageIndex = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.media.isEmpty) {
+      return GestureDetector(
+        onTap: widget.onOpen,
+        child: _NetworkPhoto(image: widget.fallbackImage),
+      );
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          key: ValueKey(widget.media.map((item) => item.url).join('|')),
+          itemCount: widget.media.length,
+          onPageChanged: (index) => setState(() => _pageIndex = index),
+          itemBuilder: (context, index) {
+            final item = widget.media[index];
+            if (item.isVideo) {
+              return index == _pageIndex
+                  ? _SpotVideo(url: item.url)
+                  : const ColoredBox(color: Colors.black);
+            }
+            return GestureDetector(
+              onTap: widget.onOpen,
+              child: _NetworkPhoto(image: item.url),
+            );
+          },
+        ),
+        if (widget.media.length > 1)
+          Positioned(
+            top: 12,
+            right: 12,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.62),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                child: Text(
+                  '${_pageIndex + 1}/${widget.media.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.media.length > 1)
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                widget.media.length,
+                (index) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: index == _pageIndex ? 16 : 6,
+                  height: 6,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: index == _pageIndex
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.media[_pageIndex].isVideo)
+          Positioned(
+            top: 12,
+            left: 12,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                    SizedBox(width: 3),
+                    Text(
+                      'VIDEO',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SpotVideo extends StatefulWidget {
+  const _SpotVideo({required this.url});
+
+  final String url;
+
+  @override
+  State<_SpotVideo> createState() => _SpotVideoState();
+}
+
+class _SpotVideoState extends State<_SpotVideo> {
+  late final VideoPlayerController _controller;
+  late final Future<void> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _initialization = _controller.initialize().then((_) {
+      return _controller.setLooping(true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePlayback() async {
+    if (_controller.value.isPlaying) {
+      await _controller.pause();
+    } else {
+      await _controller.play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: FutureBuilder<void>(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: Colors.white70,
+              size: 38,
+            ),
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          );
+        }
+
+        final size = _controller.value.size;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            if (size.width > 0 && size.height > 0)
+              ClipRect(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: size.width,
+                    height: size.height,
+                    child: VideoPlayer(_controller),
+                  ),
+                ),
+              ),
+            ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: _controller,
+              builder: (context, value, child) => IconButton.filled(
+                onPressed: _togglePlayback,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black.withValues(alpha: 0.58),
+                  foregroundColor: Colors.white,
+                ),
+                icon: Icon(
+                  value.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                ),
+                iconSize: 34,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _SpotCameraCapturePage extends StatefulWidget {
+  const _SpotCameraCapturePage({
+    required this.cameras,
+    required this.recordVideo,
+  });
+
+  final List<camera.CameraDescription> cameras;
+  final bool recordVideo;
+
+  @override
+  State<_SpotCameraCapturePage> createState() => _SpotCameraCapturePageState();
+}
+
+class _SpotCameraCapturePageState extends State<_SpotCameraCapturePage> {
+  late final camera.CameraController _controller;
+  late final Future<void> _initialization;
+  var _recording = false;
+  var _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final description = widget.cameras.firstWhere(
+      (item) => item.lensDirection == camera.CameraLensDirection.back,
+      orElse: () => widget.cameras.first,
+    );
+    _controller = camera.CameraController(
+      description,
+      camera.ResolutionPreset.medium,
+      enableAudio: widget.recordVideo,
+    );
+    _initialization = _controller.initialize();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_controller.dispose());
+    super.dispose();
+  }
+
+  Future<void> _capture() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (widget.recordVideo && !_recording) {
+        await _controller.startVideoRecording();
+        if (mounted) {
+          setState(() {
+            _recording = true;
+            _busy = false;
+          });
+        }
+        return;
+      }
+
+      final file = widget.recordVideo
+          ? await _controller.stopVideoRecording()
+          : await _controller.takePicture();
+      if (mounted) {
+        Navigator.of(context).pop(
+          SelectedSpotMedia.fromXFile(
+            file,
+            mimeTypeOverride: widget.recordVideo ? null : 'image/jpeg',
+          ),
+        );
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _showMessage(context, 'Kamera gagal mengambil media: $error');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      title: Text(widget.recordVideo ? 'Rekam video' : 'Ambil foto'),
+    ),
+    body: FutureBuilder<void>(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Kamera tidak dapat dibuka.\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          );
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(child: camera.CameraPreview(_controller)),
+            if (_recording)
+              Positioned(
+                top: 16,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.circle, color: Colors.red, size: 12),
+                    const SizedBox(width: 8),
+                    Text(
+                      'MEREKAM',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Positioned(
+              bottom: 24,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: widget.recordVideo
+                    ? FilledButton.icon(
+                        onPressed: _busy ? null : _capture,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _recording
+                              ? Colors.red
+                              : Theme.of(context).colorScheme.primary,
+                          minimumSize: const Size(170, 52),
+                        ),
+                        icon: Icon(
+                          _recording
+                              ? Icons.stop_rounded
+                              : Icons.fiber_manual_record_rounded,
+                        ),
+                        label: Text(_recording ? 'Selesai' : 'Mulai rekam'),
+                      )
+                    : IconButton.filled(
+                        onPressed: _busy ? null : _capture,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary,
+                          foregroundColor: Colors.white,
+                          fixedSize: const Size(68, 68),
+                        ),
+                        icon: const Icon(Icons.camera_alt_rounded, size: 30),
+                      ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 class ExplorePage extends StatefulWidget {
@@ -4352,8 +4973,7 @@ class ExplorePage extends StatefulWidget {
     required int categoryId,
     double? latitude,
     double? longitude,
-    Uint8List? imageBytes,
-    String? imageName,
+    required List<SelectedSpotMedia> mediaFiles,
   })
   onSubmitSpot;
   final bool canSuggestSpot;
@@ -4583,304 +5203,462 @@ class _ExplorePageState extends State<ExplorePage> {
     final latitude = TextEditingController();
     final longitude = TextEditingController();
     final googleMapsLink = TextEditingController();
-    Uint8List? imageBytes;
-    String? imageName;
+    final selectedMedia = <SelectedSpotMedia>[];
     var showManualCoordinates = false;
     var categoryId = (widget.categories.first['id'] as num).toInt();
     var districtId = (widget.districts.first['id'] as num).toInt();
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 24,
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
-          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Usulkan spot wisata'),
-              SizedBox(height: 5),
-              Text(
-                'Bantu tambahkan tempat menarik di sekitar kamu.',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
+        builder: (context, setDialogState) {
+          Future<void> pickSpotMedia(
+            Future<List<SelectedSpotMedia>> Function() pick,
+          ) async {
+            try {
+              final files = await pick();
+              if (!context.mounted || files.isEmpty) return;
+              if (selectedMedia.length + files.length > 10) {
+                _showMessage(
+                  context,
+                  'Maksimal 10 foto atau video per postingan.',
+                );
+                return;
+              }
+              setDialogState(() => selectedMedia.addAll(files));
+            } on Exception catch (error) {
+              if (context.mounted) {
+                final message = kIsWeb
+                    ? 'Media gagal dibuka. Untuk kamera, izinkan akses kamera dan gunakan situs HTTPS atau localhost. Detail: $error'
+                    : 'Media gagal dipilih: $error';
+                _showMessage(context, message);
+              }
+            }
+          }
+
+          Future<void> pickFromGallery() => pickSpotMedia(() async {
+            final picker = ImagePicker();
+            final remaining = 10 - selectedMedia.length;
+            if (remaining == 1) {
+              final picked = await picker.pickMedia();
+              return picked == null
+                  ? []
+                  : [SelectedSpotMedia.fromXFile(picked)];
+            }
+            final picked = await picker.pickMultipleMedia(limit: remaining);
+            return picked.map(SelectedSpotMedia.fromXFile).toList();
+          });
+
+          Future<void> pickPhotoFromCamera() => pickSpotMedia(() async {
+            final picked = await _openSpotCamera(context, recordVideo: false);
+            return picked == null ? [] : [picked];
+          });
+
+          Future<void> recordVideoFromCamera() => pickSpotMedia(() async {
+            final picked = await _openSpotCamera(context, recordVideo: true);
+            return picked == null ? [] : [picked];
+          });
+
+          Future<void> pickFromDeviceFiles() => pickSpotMedia(() async {
+            final picked = await FilePicker.pickFiles(type: FileType.media);
+            return picked.map(SelectedSpotMedia.fromPlatformFile).toList();
+          });
+
+          void selectMediaSource(
+            BuildContext pickerContext,
+            Future<void> Function() pick,
+          ) {
+            unawaited(pick());
+            Navigator.pop(pickerContext);
+          }
+
+          void openMediaSourcePicker() {
+            unawaited(
+              showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                builder: (pickerContext) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.photo_library_outlined),
+                        title: const Text('Galeri foto/video'),
+                        subtitle: const Text('Pilih beberapa media sekaligus'),
+                        onTap: () =>
+                            selectMediaSource(pickerContext, pickFromGallery),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.photo_camera_outlined),
+                        title: const Text('Ambil foto'),
+                        onTap: () => selectMediaSource(
+                          pickerContext,
+                          pickPhotoFromCamera,
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.videocam_outlined),
+                        title: const Text('Rekam video'),
+                        onTap: () => selectMediaSource(
+                          pickerContext,
+                          recordVideoFromCamera,
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.folder_open_outlined),
+                        title: const Text('File perangkat'),
+                        subtitle: const Text(
+                          'Pilih dari penyimpanan perangkat',
+                        ),
+                        onTap: () => selectMediaSource(
+                          pickerContext,
+                          pickFromDeviceFiles,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
-          content: SizedBox(
-            width: 460,
-            child: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: name,
-                      maxLength: 100,
-                      decoration: const InputDecoration(labelText: 'Nama spot'),
-                      validator: (value) => (value?.trim().isEmpty ?? true)
-                          ? 'Nama wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: summary,
-                      maxLength: 1000,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Ringkasan editorial',
-                      ),
-                      validator: (value) => (value?.trim().isEmpty ?? true)
-                          ? 'Ringkasan wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 14),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 46),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+            );
+          }
+
+          final canAddMedia = selectedMedia.length < 10;
+
+          return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
+            contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+            title: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Usulkan spot wisata'),
+                SizedBox(height: 5),
+                Text(
+                  'Bantu tambahkan tempat menarik di sekitar kamu.',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 460,
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: name,
+                        maxLength: 100,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama spot',
                         ),
-                        onPressed: () async {
-                          final result = await FilePicker.pickFiles(
-                            type: FileType.image,
+                        validator: (value) => (value?.trim().isEmpty ?? true)
+                            ? 'Nama wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: summary,
+                        maxLength: 1000,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Ringkasan editorial',
+                        ),
+                        validator: (value) => (value?.trim().isEmpty ?? true)
+                            ? 'Ringkasan wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: canAddMedia
+                                  ? openMediaSourcePicker
+                                  : null,
+                              icon: const Icon(Icons.perm_media_outlined),
+                              label: const Text('Pilih foto/video'),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Dari galeri, kamera, atau file perangkat',
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${selectedMedia.length}/10 foto atau video dipilih',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (selectedMedia.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        ...List.generate(selectedMedia.length, (index) {
+                          final file = selectedMedia[index];
+                          final size = file.sizeBytes;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              file.isVideo
+                                  ? Icons.videocam_outlined
+                                  : Icons.image_outlined,
+                            ),
+                            title: Text(
+                              file.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              size == null
+                                  ? 'Ukuran tidak diketahui'
+                                  : '${(size / (1024 * 1024)).toStringAsFixed(1)} MB',
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Hapus media',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                setDialogState(
+                                  () => selectedMedia.removeAt(index),
+                                );
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
                           );
-                          final file = result.isEmpty ? null : result.first;
-                          if (file != null) {
-                            final bytes = await file.readAsBytes();
-                            setDialogState(() {
-                              imageBytes = bytes;
-                              imageName = file.name;
-                            });
+                        }),
+                      ],
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<int>(
+                        initialValue: categoryId,
+                        decoration: const InputDecoration(
+                          labelText: 'Kategori spot',
+                          prefixIcon: Icon(Icons.category_outlined),
+                        ),
+                        items: widget.categories
+                            .map(
+                              (row) => DropdownMenuItem(
+                                value: (row['id'] as num).toInt(),
+                                child: Text(jsonString(row['nama'])),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => categoryId = value);
                           }
                         },
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: Text(imageName ?? 'Pilih gambar spot'),
                       ),
-                    ),
-                    if (imageBytes != null) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.memory(
-                          imageBytes!,
-                          width: double.infinity,
-                          height: 118,
-                          fit: BoxFit.cover,
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int>(
+                        initialValue: districtId,
+                        decoration: const InputDecoration(
+                          labelText: 'Kecamatan',
+                          prefixIcon: Icon(Icons.location_city_outlined),
                         ),
+                        items: widget.districts
+                            .map(
+                              (row) => DropdownMenuItem(
+                                value: (row['id'] as num).toInt(),
+                                child: Text(jsonString(row['nama'])),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => districtId = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          ),
+                          onPressed: () async {
+                            final query = name.text.trim().isEmpty
+                                ? 'tempat wisata Payakumbuh Lima Puluh Kota'
+                                : name.text.trim();
+                            final uri = Uri.https(
+                              'www.google.com',
+                              '/maps/search/',
+                              {'api': '1', 'query': '$query, Sumatera Barat'},
+                            );
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          },
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text('Cari tempat di Google Maps'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: googleMapsLink,
+                        decoration: const InputDecoration(
+                          labelText: 'Tautan Google Maps',
+                          hintText: 'Tempel tautan lokasi dari Google Maps',
+                          prefixIcon: Icon(Icons.link_rounded),
+                        ),
+                        onChanged: (value) {
+                          final coordinates = _coordinatesFromMapsLink(value);
+                          if (coordinates != null) {
+                            latitude.text = coordinates.latitude.toString();
+                            longitude.text = coordinates.longitude.toString();
+                            setDialogState(() {});
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (_coordinatesFromMapsLink(googleMapsLink.text) != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Lokasi berhasil diambil dari tautan Google Maps.',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 4),
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        initiallyExpanded: showManualCoordinates,
+                        onExpansionChanged: (expanded) => setDialogState(
+                          () => showManualCoordinates = expanded,
+                        ),
+                        title: const Text(
+                          'Lokasi belum tersedia di Google Maps?',
+                        ),
+                        subtitle: const Text(
+                          'Masukkan koordinat secara manual',
+                        ),
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: latitude,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                        signed: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Latitude',
+                                  ),
+                                  validator: (value) =>
+                                      _coordinateValidator(value, -90, 90),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: longitude,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                        signed: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Longitude',
+                                  ),
+                                  validator: (value) =>
+                                      _coordinateValidator(value, -180, 180),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      initialValue: categoryId,
-                      decoration: const InputDecoration(
-                        labelText: 'Kategori spot',
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      items: widget.categories
-                          .map(
-                            (row) => DropdownMenuItem(
-                              value: (row['id'] as num).toInt(),
-                              child: Text(jsonString(row['nama'])),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => categoryId = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: districtId,
-                      decoration: const InputDecoration(
-                        labelText: 'Kecamatan',
-                        prefixIcon: Icon(Icons.location_city_outlined),
-                      ),
-                      items: widget.districts
-                          .map(
-                            (row) => DropdownMenuItem(
-                              value: (row['id'] as num).toInt(),
-                              child: Text(jsonString(row['nama'])),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => districtId = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                        ),
-                        onPressed: () async {
-                          final query = name.text.trim().isEmpty
-                              ? 'tempat wisata Payakumbuh Lima Puluh Kota'
-                              : name.text.trim();
-                          final uri = Uri.https(
-                            'www.google.com',
-                            '/maps/search/',
-                            {'api': '1', 'query': '$query, Sumatera Barat'},
-                          );
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        },
-                        icon: const Icon(Icons.map_outlined),
-                        label: const Text('Cari tempat di Google Maps'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: googleMapsLink,
-                      decoration: const InputDecoration(
-                        labelText: 'Tautan Google Maps',
-                        hintText: 'Tempel tautan lokasi dari Google Maps',
-                        prefixIcon: Icon(Icons.link_rounded),
-                      ),
-                      onChanged: (value) {
-                        final coordinates = _coordinatesFromMapsLink(value);
-                        if (coordinates != null) {
-                          latitude.text = coordinates.latitude.toString();
-                          longitude.text = coordinates.longitude.toString();
-                          setDialogState(() {});
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    if (_coordinatesFromMapsLink(googleMapsLink.text) != null)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 4),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline,
-                              size: 16,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Lokasi berhasil diambil dari tautan Google Maps.',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 24),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(bottom: 4),
-                      shape: const Border(),
-                      collapsedShape: const Border(),
-                      initiallyExpanded: showManualCoordinates,
-                      onExpansionChanged: (expanded) => setDialogState(
-                        () => showManualCoordinates = expanded,
-                      ),
-                      title: const Text(
-                        'Lokasi belum tersedia di Google Maps?',
-                      ),
-                      subtitle: const Text('Masukkan koordinat secara manual'),
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: latitude,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                      signed: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Latitude',
-                                ),
-                                validator: (value) =>
-                                    _coordinateValidator(value, -90, 90),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextFormField(
-                                controller: longitude,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                      signed: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Longitude',
-                                ),
-                                validator: (value) =>
-                                    _coordinateValidator(value, -180, 180),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 46),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Batal'),
               ),
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  if (latitude.text.trim().isEmpty !=
-                      longitude.text.trim().isEmpty) {
-                    _showMessage(
-                      context,
-                      'Isi latitude dan longitude bersama-sama.',
-                    );
-                    return;
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                ),
+                onPressed: () {
+                  if (formKey.currentState!.validate()) {
+                    if (latitude.text.trim().isEmpty !=
+                        longitude.text.trim().isEmpty) {
+                      _showMessage(
+                        context,
+                        'Isi latitude dan longitude bersama-sama.',
+                      );
+                      return;
+                    }
+                    Navigator.pop(context, true);
                   }
-                  Navigator.pop(context, true);
-                }
-              },
-              child: const Text('Kirim untuk verifikasi'),
-            ),
-          ],
-        ),
+                },
+                child: const Text('Kirim untuk verifikasi'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -4921,8 +5699,7 @@ class _ExplorePageState extends State<ExplorePage> {
           categoryId: categoryId,
           latitude: double.tryParse(latitude.text.trim()),
           longitude: double.tryParse(longitude.text.trim()),
-          imageBytes: imageBytes,
-          imageName: imageName,
+          mediaFiles: List.unmodifiable(selectedMedia),
         );
       } on Exception catch (error) {
         if (mounted) _showMessage(context, 'Usulan gagal dikirim: $error');
@@ -6820,22 +7597,36 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 46),
                     ),
-                    onPressed: () async {
-                      final picked = await FilePicker.pickFiles(
-                        type: FileType.image,
-                      );
-                      final file = picked.isEmpty ? null : picked.first;
-                      if (file != null) {
-                        final bytes = await file.readAsBytes();
-                        setDialogState(() {
-                          imageBytes = bytes;
-                          imageName = file.name;
-                        });
-                      }
-                    },
+                    onPressed: widget.spot.media.length >= 10
+                        ? null
+                        : () async {
+                            final picked = await FilePicker.pickFiles(
+                              type: FileType.image,
+                            );
+                            final file = picked.isEmpty ? null : picked.first;
+                            if (file != null) {
+                              final bytes = await file.readAsBytes();
+                              setDialogState(() {
+                                imageBytes = bytes;
+                                imageName = file.name;
+                              });
+                            }
+                          },
                     icon: const Icon(Icons.image_outlined),
-                    label: Text(imageName ?? 'Ganti gambar'),
+                    label: Text(
+                      widget.spot.media.length >= 10
+                          ? 'Batas 10 media tercapai'
+                          : imageName ?? 'Ganti gambar',
+                    ),
                   ),
+                  if (widget.spot.media.length >= 10)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Hapus salah satu media sebelum menambahkan foto baru.',
+                        style: TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ),
                   if (imageBytes != null) ...[
                     const SizedBox(height: 10),
                     ClipRRect(

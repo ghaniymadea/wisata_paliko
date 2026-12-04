@@ -36,6 +36,7 @@ class Spot {
     required this.creatorName,
     required this.creatorUsername,
     required this.createdAt,
+    this.media = const [],
     this.likeCount = 0,
     this.tipCount = 0,
     this.shareCount = 0,
@@ -55,6 +56,7 @@ class Spot {
   final String creatorName;
   final String creatorUsername;
   final DateTime createdAt;
+  final List<SpotMedia> media;
   final int likeCount;
   final int tipCount;
   final int shareCount;
@@ -75,14 +77,28 @@ class Spot {
       final count = asJsonMap(rows.first)?['count'];
       return count is num ? count.toInt() : 0;
     }
+
     final mediaItems = media is List
-        ? media.map(asJsonMap).whereType<JsonMap>().toList()
-        : <JsonMap>[];
-    final cover = mediaItems.where((item) => item['is_cover'] == true);
-    final image = cover.isNotEmpty
-        ? cover.first['url_media']
-        : mediaItems.isNotEmpty
-        ? mediaItems.first['url_media']
+        ? media
+              .map(asJsonMap)
+              .whereType<JsonMap>()
+              .map(SpotMedia.fromJson)
+              .toList()
+        : <SpotMedia>[];
+    mediaItems.sort((a, b) {
+      final position = a.position.compareTo(b.position);
+      if (position != 0) return position;
+      if (a.isCover != b.isCover) return a.isCover ? -1 : 1;
+      return a.url.compareTo(b.url);
+    });
+    final coverImages = mediaItems
+        .where((item) => item.isCover && !item.isVideo)
+        .toList();
+    final images = mediaItems.where((item) => !item.isVideo).toList();
+    final primaryMedia = coverImages.isNotEmpty
+        ? coverImages.first
+        : images.isNotEmpty
+        ? images.first
         : null;
     final districtName = jsonString(district?['nama']);
     final cityName = jsonString(city?['nama']);
@@ -98,7 +114,7 @@ class Spot {
       area: area.isEmpty ? 'Luak Limopuluah' : area,
       districtId: jsonInt(json['id_kecamatan']),
       category: jsonString(category?['nama'], 'Wisata'),
-      image: jsonString(image),
+      image: primaryMedia?.url ?? '',
       description: jsonString(json['ringkasan_editorial']),
       latitude: _asDouble(json['latitude']),
       longitude: _asDouble(json['longitude']),
@@ -107,10 +123,40 @@ class Spot {
       createdAt:
           DateTime.tryParse(jsonString(json['created_at'])) ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      media: mediaItems,
       likeCount: relationCount(likeRows),
       tipCount: relationCount(tipRows),
       shareCount: relationCount(shareRows),
       likedByMe: json['liked_by_me'] == true,
+    );
+  }
+}
+
+class SpotMedia {
+  const SpotMedia({
+    required this.url,
+    required this.position,
+    required this.isVideo,
+    required this.isCover,
+  });
+
+  final String url;
+  final int position;
+  final bool isVideo;
+  final bool isCover;
+
+  factory SpotMedia.fromJson(JsonMap json) {
+    final url = jsonString(json['url_media']);
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+    const videoExtensions = ['.mp4', '.mov', '.m4v', '.webm'];
+    final mediaTypeId = jsonInt(json['id_jenis_media']);
+    return SpotMedia(
+      url: url,
+      position: jsonInt(json['urutan']) ?? 0,
+      isVideo:
+          mediaTypeId == 2 ||
+          videoExtensions.any((extension) => path.endsWith(extension)),
+      isCover: json['is_cover'] == true,
     );
   }
 }

@@ -11,6 +11,10 @@ Lima Puluh Kota, backed by Supabase.
    [`supabase/fix_is_admin_permissions.sql`](./supabase/fix_is_admin_permissions.sql).
    The workflow migration adds reports, curator applications, notifications,
    admin statistics, verification notes, and their role-based policies.
+   For an existing project, also run
+   [`supabase/spot_media_carousel.sql`](./supabase/spot_media_carousel.sql) to
+   add media ordering and enforce the 10-file limit. This migration is already
+   included in `schema.sql` for new projects.
 3. Project URL and publishable key are configured as client defaults in
    `lib/main.dart`. Run the app:
 
@@ -34,9 +38,16 @@ by the SQL file.
 Supabase Auth owns password storage and verification; the `users.id` field
 references `auth.users.id`.
 
-The app currently stores media URLs in `media_spot.url_media`; configure
-Supabase Storage and its bucket policies separately if contributors should
-upload files directly.
+Spot media are uploaded to the Supabase Storage bucket `media-spot` and their
+public URLs are stored in `media_spot.url_media`. Create that public bucket and
+configure authenticated upload policies in Supabase Storage before contributors
+submit photos or videos; keep anonymous uploads disabled.
+On the web, choose media through the browser's file/gallery picker. Live camera
+capture requires camera permission and a secure page (HTTPS or localhost).
+On Android, gallery selection explicitly uses the Android Photo Picker rather
+than the legacy file chooser, and camera capture opens the device's camera app.
+On iOS, gallery selection and camera capture use the native media picker and
+camera app.
 
 ## Implemented data flows
 
@@ -45,6 +56,8 @@ upload files directly.
 - Browse public content without signing in; authentication is required for
   personal interactions and contributions.
 - Submit a spot for verification.
+- Attach up to 10 photos and/or videos to each spot suggestion; videos use the
+  `media_spot` table alongside photos and are shown in the feed carousel.
 - Persist bookmarks and log activity atomically.
 - Read and submit tips, and vote tips as helpful.
 - Create public/private collections and add spots to collections through the

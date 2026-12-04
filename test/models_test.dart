@@ -55,4 +55,49 @@ void main() {
     expect(spot.image, isEmpty);
     expect(spot.latitude, isNull);
   });
+
+  test('spot sorts photo and video media and picks a photo cover', () {
+    final spot = Spot.fromJson({
+      'id': 'spot-3',
+      'media_spot': [
+        {
+          'url_media': 'https://example.test/second.mp4',
+          'id_jenis_media': 2,
+          'urutan': 2,
+        },
+        {
+          'url_media': 'https://example.test/cover.jpg',
+          'id_jenis_media': 1,
+          'urutan': 1,
+          'is_cover': true,
+        },
+        {
+          'url_media': 'https://example.test/first.mp4',
+          'id_jenis_media': 2,
+          'urutan': 0,
+        },
+      ],
+    });
+
+    expect(spot.image, 'https://example.test/cover.jpg');
+    expect(spot.media.map((item) => item.position), [0, 1, 2]);
+    expect(spot.media.map((item) => item.isVideo), [true, false, true]);
+  });
+
+  test('video-only spot does not use a video URL as its image', () {
+    final spot = Spot.fromJson({
+      'id': 'spot-4',
+      'media_spot': [
+        {
+          'url_media': 'https://example.test/clip.mp4',
+          'id_jenis_media': 2,
+          'urutan': 0,
+          'is_cover': true,
+        },
+      ],
+    });
+
+    expect(spot.image, isEmpty);
+    expect(spot.media.single.isVideo, isTrue);
+  });
 }

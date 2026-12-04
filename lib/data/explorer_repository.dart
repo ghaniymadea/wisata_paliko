@@ -12,13 +12,13 @@ class ExplorerRepository {
   static const _spotSelectBase =
       'id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
       'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
-      'media_spot(url_media,is_cover),'
+      'media_spot(url_media,is_cover,id_jenis_media,urutan),'
       'users!spots_id_pembuat_fkey(nama,username)';
 
   static const _spotSelectWithEngagement =
       'id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
       'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
-      'media_spot(url_media,is_cover),'
+      'media_spot(url_media,is_cover,id_jenis_media,urutan),'
       'spot_likes(count),tips_warga(count),spot_shares(count),'
       'users!spots_id_pembuat_fkey(nama,username)';
 
@@ -257,7 +257,8 @@ class ExplorerRepository {
           .from('spots')
           .select(_spotSelectWithEngagement)
           .eq('id_status_verifikasi', 2)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .order('urutan', referencedTable: 'media_spot');
     } on PostgrestException {
       // Fallback agar aplikasi tetap bisa dibuka sebelum migration engagement
       // dijalankan di Supabase. Angka akan tampil setelah migration aktif.
@@ -266,7 +267,8 @@ class ExplorerRepository {
           .from('spots')
           .select(_spotSelectBase)
           .eq('id_status_verifikasi', 2)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .order('urutan', referencedTable: 'media_spot');
     }
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -406,7 +408,7 @@ class ExplorerRepository {
           'id,urutan,catatan_kurator,'
           'spots(id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
           'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
-          'media_spot(url_media,is_cover),'
+          'media_spot(url_media,is_cover,id_jenis_media,urutan),'
           'users!spots_id_pembuat_fkey(nama,username))',
         )
         .eq('id_koleksi', collectionId)
@@ -576,6 +578,7 @@ class ExplorerRepository {
     String? aspectRatio,
     String? caption,
     bool isCover = false,
+    int position = 0,
   }) async {
     await _client.from('media_spot').insert({
       'id_spot': spotId,
@@ -585,6 +588,7 @@ class ExplorerRepository {
       'rasio_aspek': aspectRatio,
       'keterangan': caption,
       'is_cover': isCover,
+      'urutan': position,
     });
   }
 
@@ -595,9 +599,10 @@ class ExplorerRepository {
     required String contentType,
     required int mediaTypeId,
     bool isCover = true,
+    int position = 0,
   }) async {
     final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-    final resolvedContentType = _resolveImageContentType(fileName, contentType);
+    final resolvedContentType = _resolveMediaContentType(fileName, contentType);
     final path = '$spotId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
     final storage = _client.storage.from('media-spot');
     await storage.uploadBinary(
@@ -620,6 +625,7 @@ class ExplorerRepository {
         mediaTypeId: mediaTypeId,
         caption: fileName,
         isCover: isCover,
+        position: position,
       );
     } on Exception catch (error) {
       try {
@@ -634,7 +640,7 @@ class ExplorerRepository {
     return url;
   }
 
-  String _resolveImageContentType(String fileName, String contentType) {
+  String _resolveMediaContentType(String fileName, String contentType) {
     if (contentType != 'image/*' && contentType.isNotEmpty) {
       return contentType;
     }
