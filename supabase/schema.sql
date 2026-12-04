@@ -53,6 +53,12 @@ create table if not exists public.users (
   created_at timestamptz not null default now()
 );
 
+create or replace view public.public_profiles
+with (security_barrier = true)
+as
+select id, username, nama, foto_profil
+from public.users;
+
 create table if not exists public.spots (
   id uuid primary key default extensions.gen_random_uuid(),
   id_kecamatan bigint not null references public.kecamatan(id),
@@ -942,6 +948,8 @@ grant select, insert, delete on public.bookmark to authenticated;
 grant select on public.log_aktivitas to authenticated;
 grant select (id, id_role, id_kecamatan_asal, username, nama, email, foto_profil) on public.users to authenticated;
 grant select (id, username, nama, foto_profil) on public.users to anon;
+revoke all on public.public_profiles from public, anon, authenticated;
+grant select on public.public_profiles to anon, authenticated;
 grant update (username, nama, foto_profil, id_kecamatan_asal) on public.users to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
@@ -955,3 +963,5 @@ grant execute on function public.delete_moderated_content(text, uuid) to authent
 grant execute on function public.update_user_role(uuid, bigint) to authenticated;
 grant execute on function public.upsert_category(text, text) to authenticated;
 grant execute on function public.upsert_district(bigint, text, text) to authenticated;
+
+notify pgrst, 'reload schema';

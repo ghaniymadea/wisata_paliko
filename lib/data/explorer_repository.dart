@@ -13,14 +13,14 @@ class ExplorerRepository {
       'id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
       'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
       'media_spot(url_media,is_cover,id_jenis_media,urutan),'
-      'users!spots_id_pembuat_fkey(nama,username)';
+      'creator:public_profiles!spots_id_pembuat_fkey(nama,username)';
 
   static const _spotSelectWithEngagement =
       'id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
       'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
       'media_spot(url_media,is_cover,id_jenis_media,urutan),'
       'spot_likes(count),tips_warga(count),spot_shares(count),'
-      'users!spots_id_pembuat_fkey(nama,username)';
+      'creator:public_profiles!spots_id_pembuat_fkey(nama,username)';
 
   Future<JsonMap> getMyProfile() async {
     final row = await _client
@@ -409,7 +409,7 @@ class ExplorerRepository {
           'spots(id,id_pembuat,id_kecamatan,nama,ringkasan_editorial,latitude,longitude,created_at,'
           'kecamatan(nama,kabupaten_kota(nama)),kategori(nama),'
           'media_spot(url_media,is_cover,id_jenis_media,urutan),'
-          'users!spots_id_pembuat_fkey(nama,username))',
+          'creator:public_profiles!spots_id_pembuat_fkey(nama,username))',
         )
         .eq('id_koleksi', collectionId)
         .order('urutan');

@@ -15,6 +15,9 @@ Lima Puluh Kota, backed by Supabase.
    [`supabase/spot_media_carousel.sql`](./supabase/spot_media_carousel.sql) to
    add media ordering and enforce the 10-file limit. This migration is already
    included in `schema.sql` for new projects.
+   If guest browsing reports a permission error for `users`, run
+   [`supabase/fix_anon_profile_read.sql`](./supabase/fix_anon_profile_read.sql)
+   to grant access to the safe public profile view without exposing emails.
 3. Project URL and publishable key are configured as client defaults in
    `lib/main.dart`. Run the app:
 

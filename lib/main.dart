@@ -759,6 +759,8 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _taglineFade;
   late final Animation<Offset> _taglineOffset;
   late final Animation<double> _dividerReveal;
+  late final Animation<double> _loadingFade;
+  late final Animation<Offset> _loadingOffset;
   Timer? _timer;
   bool _opening = false;
   Offset _pointerOffset = Offset.zero;
@@ -768,62 +770,73 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1250),
+      duration: const Duration(milliseconds: 1800),
     )..forward();
     _fade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0, 0.76, curve: Curves.easeOutCubic),
+      curve: const Interval(0, 0.52, curve: Curves.easeOutCubic),
     );
     _scale = Tween<double>(begin: 0.72, end: 1).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0, 0.78, curve: Curves.easeOutBack),
+        curve: const Interval(0, 0.44, curve: Curves.easeOutBack),
       ),
     );
     _logoRotation = Tween<double>(begin: -0.08, end: 0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0, 0.72, curve: Curves.easeOutCubic),
+        curve: const Interval(0, 0.38, curve: Curves.easeOutCubic),
       ),
     );
     _eyebrowFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.12, 0.48, curve: Curves.easeOutCubic),
+      curve: const Interval(0.56, 0.72, curve: Curves.easeOutCubic),
     );
     _eyebrowOffset =
         Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.12, 0.5, curve: Curves.easeOutCubic),
+            curve: const Interval(0.56, 0.73, curve: Curves.easeOutCubic),
           ),
         );
     _brandFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.28, 0.68, curve: Curves.easeOutCubic),
+      curve: const Interval(0.68, 0.84, curve: Curves.easeOutCubic),
     );
     _brandOffset = Tween<Offset>(begin: const Offset(0, 0.28), end: Offset.zero)
         .animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.28, 0.68, curve: Curves.easeOutCubic),
+            curve: const Interval(0.68, 0.85, curve: Curves.easeOutCubic),
           ),
         );
     _taglineFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.5, 0.88, curve: Curves.easeOutCubic),
+      curve: const Interval(0.82, 0.98, curve: Curves.easeOutCubic),
     );
     _taglineOffset =
         Tween<Offset>(begin: const Offset(0, 0.24), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _controller,
-            curve: const Interval(0.5, 0.88, curve: Curves.easeOutCubic),
+            curve: const Interval(0.82, 0.99, curve: Curves.easeOutCubic),
           ),
         );
     _dividerReveal = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.43, 0.7, curve: Curves.easeOutCubic),
+      curve: const Interval(0.74, 0.88, curve: Curves.easeOutCubic),
     );
-    _timer = Timer(const Duration(milliseconds: 2800), _openApp);
+    _loadingFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.9, 1, curve: Curves.easeOutCubic),
+    );
+    _loadingOffset =
+        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.9, 1, curve: Curves.easeOutCubic),
+          ),
+        );
+    _timer = Timer(const Duration(milliseconds: 3400), _openApp);
   }
 
   void _openApp() {
@@ -1034,47 +1047,60 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                         ),
                         const SizedBox(height: 28),
-                        const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFFB5D8A8),
-                              ),
+                        FadeTransition(
+                          opacity: _loadingFade,
+                          child: SlideTransition(
+                            position: _loadingOffset,
+                            child: Column(
+                              children: [
+                                const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFFB5D8A8),
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      'Memuat aplikasi...',
+                                      style: TextStyle(
+                                        color: Color(0xFFD9EADB),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                const _SplashStartHint(),
+                              ],
                             ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Memuat aplikasi...',
-                              style: TextStyle(
-                                color: Color(0xFFD9EADB),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 14),
-                        const _SplashStartHint(),
                       ],
                     ),
                   ),
                 ),
               ),
             ),
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               bottom: 28,
-              child: Text(
-                'PAYAKUMBUH • LIMA PULUH KOTA',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xD9FFFFFF),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
+              child: FadeTransition(
+                opacity: _taglineFade,
+                child: const Text(
+                  'PAYAKUMBUH • LIMA PULUH KOTA',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xD9FFFFFF),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -3416,7 +3442,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                               Row(
                                                                 children: [
                                                                   SizedBox(
-                                                                    width: 64,
+                                                                    width: 62,
                                                                     child: Center(
                                                                       child: AnimatedSwitcher(
                                                                         duration: const Duration(

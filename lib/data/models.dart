@@ -66,7 +66,10 @@ class Spot {
     final district = asJsonMap(json['kecamatan']);
     final city = asJsonMap(district?['kabupaten_kota']);
     final category = asJsonMap(json['kategori']);
-    final creator = asJsonMap(json['users']);
+    final creator =
+        asJsonMap(json['creator']) ??
+        asJsonMap(json['public_profiles']) ??
+        asJsonMap(json['users']);
     final media = json['media_spot'];
     final likeRows = json['spot_likes'];
     final tipRows = json['tips_warga'];

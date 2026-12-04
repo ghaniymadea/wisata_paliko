@@ -56,6 +56,16 @@ void main() {
     expect(spot.latitude, isNull);
   });
 
+  test('spot reads creator details from the public profile relation', () {
+    final spot = Spot.fromJson({
+      'id': 'spot-5',
+      'creator': {'nama': 'Rani', 'username': 'rani'},
+    });
+
+    expect(spot.creatorName, 'Rani');
+    expect(spot.creatorUsername, 'rani');
+  });
+
   test('spot sorts photo and video media and picks a photo cover', () {
     final spot = Spot.fromJson({
       'id': 'spot-3',
