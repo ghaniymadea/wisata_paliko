@@ -302,13 +302,23 @@ Future<void> _shareSpot(
     'api': '1',
     'query': mapsQuery,
   });
+  final description = spot.description.trim();
   try {
     await repository?.recordSpotShare(spot.id);
     await SharePlus.instance.share(
       ShareParams(
         title: spot.name,
-        text:
-            '${spot.name}\n${spot.area}\n\n${spot.description}\n\nLokasi: $mapsUrl',
+        text: [
+          'Yuk, jelajahi ${spot.name}!',
+          if (description.isNotEmpty) ...['', description],
+          '',
+          '📍 ${spot.area}',
+          '🗺️ Lihat lokasinya: $mapsUrl',
+          '',
+          'Ajak temanmu, pilih tanggalnya, dan rasakan serunya menjelajahi Luak Limopuluah!',
+          'Jangan lupa Like konten ini, ya!',
+          'Unduh aplikasi Luak Explorer untuk menemukan lebih banyak destinasi seru!',
+        ].join('\n'),
       ),
     );
   } on Exception catch (error) {
@@ -2899,6 +2909,7 @@ class _ExplorerShellState extends State<ExplorerShell>
           repository: _repository,
           onOpenSpot: _openSpot,
           onDataChanged: _loadData,
+          onExitAdmin: () => _selectTab(0),
         ),
     ];
 
@@ -2975,7 +2986,7 @@ class _ExplorerShellState extends State<ExplorerShell>
         return Scaffold(
           body: SafeArea(
             bottom: !wide,
-            child: wide
+            child: wide && !(_role == AppRole.admin && _tab == 4)
                 ? Row(
                     children: [
                       Padding(
@@ -6665,15 +6676,26 @@ class _SavedPageState extends State<SavedPage> {
   }
 
   Future<void> _shareCollection(TravelCollection collection) async {
+    final description = collection.description.trim();
+    final details = [
+      '${collection.spotCount} spot pilihan',
+      if (collection.duration.isNotEmpty) collection.duration,
+    ].join(' · ');
     try {
       await SharePlus.instance.share(
         ShareParams(
           title: collection.title,
-          text:
-              '${collection.title}\n'
-              '${collection.description}\n\n'
-              '${collection.spotCount} spot · '
-              '${collection.duration.isEmpty ? '' : '${collection.duration} · '}${collection.isPublic ? 'Publik' : 'Pribadi'}',
+          text: [
+            '🧭 Butuh ide jalan-jalan?',
+            'Yuk, jelajahi koleksi "${collection.title}"!',
+            if (description.isNotEmpty) ...['', description],
+            '',
+            '✨ $details',
+            '',
+            'Ajak temanmu, pilih destinasi favorit, dan mulai rencanakan petualangan berikutnya!',
+            'Jangan lupa Like koleksi ini, ya!',
+            'Unduh aplikasi Luak Explorer untuk menemukan lebih banyak inspirasi perjalanan!',
+          ].join('\n'),
         ),
       );
     } on Exception catch (error) {

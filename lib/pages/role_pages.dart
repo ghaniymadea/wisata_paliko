@@ -366,12 +366,14 @@ class AdminPage extends StatefulWidget {
     required this.repository,
     required this.onOpenSpot,
     required this.onDataChanged,
+    required this.onExitAdmin,
     super.key,
   });
 
   final ExplorerRepository repository;
   final ValueChanged<Spot> onOpenSpot;
   final Future<void> Function() onDataChanged;
+  final VoidCallback onExitAdmin;
 
   @override
   State<AdminPage> createState() => _AdminPageState();
@@ -379,13 +381,14 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   int _section = 0;
+  bool _usersExpanded = true;
 
   static const _sections = [
     (label: 'Ringkasan', icon: Icons.dashboard_outlined),
     (label: 'Verifikasi spot', icon: Icons.verified_outlined),
     (label: 'Laporan', icon: Icons.flag_outlined),
-    (label: 'Pengajuan Kurator', icon: Icons.person_add_alt_1_outlined),
     (label: 'Pengguna & role', icon: Icons.people_outline),
+    (label: 'Pengajuan Kurator', icon: Icons.person_add_alt_1_outlined),
     (label: 'Data master', icon: Icons.tune),
     (label: 'Riwayat aktivitas', icon: Icons.history),
   ];
@@ -402,8 +405,8 @@ class _AdminPageState extends State<AdminPage> {
         showAppBar: false,
       ),
       AdminReportsPage(repository: widget.repository),
-      CuratorApplicationsPage(repository: widget.repository),
       _UserRoleTab(repository: widget.repository),
+      CuratorApplicationsPage(repository: widget.repository),
       _MasterTab(
         repository: widget.repository,
         onDataChanged: widget.onDataChanged,
@@ -418,11 +421,75 @@ class _AdminPageState extends State<AdminPage> {
 
     Widget sectionList({required EdgeInsets padding}) => ListView.separated(
       padding: padding,
-      itemCount: _sections.length,
+      itemCount: _sections.length + (_usersExpanded ? 1 : -1),
       separatorBuilder: (_, _) => const SizedBox(height: 6),
       itemBuilder: (context, index) {
-        final section = _sections[index];
-        final selected = _section == index;
+        if (index == 3) {
+          final selected = _section == 3 || _section == 4;
+          return Tooltip(
+            message: 'Users',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => setState(() => _usersExpanded = !_usersExpanded),
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? scheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.people_outline_rounded,
+                        size: 20,
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Users',
+                          style: TextStyle(
+                            color: selected
+                                ? scheme.onPrimary
+                                : scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _usersExpanded
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 20,
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        final sectionIndex = index < 3
+            ? index
+            : _usersExpanded
+            ? index - 1
+            : index + 1;
+        final section = _sections[sectionIndex];
+        final selected = _section == sectionIndex;
         return Tooltip(
           message: section.label,
           child: Semantics(
@@ -432,13 +499,15 @@ class _AdminPageState extends State<AdminPage> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => selectSection(index),
+                onTap: () => selectSection(sectionIndex),
                 borderRadius: BorderRadius.circular(14),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: index >= 4 && index <= 5 && _usersExpanded
+                        ? 29
+                        : 13,
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
@@ -568,7 +637,16 @@ class _AdminPageState extends State<AdminPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(_sections[_section].label)),
+      appBar: AppBar(
+        leading: compact
+            ? null
+            : IconButton(
+                tooltip: 'Kembali ke aplikasi',
+                onPressed: widget.onExitAdmin,
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+        title: Text(_sections[_section].label),
+      ),
       drawer: compact
           ? Drawer(
               backgroundColor: scheme.surface,
