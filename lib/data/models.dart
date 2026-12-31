@@ -171,6 +171,9 @@ class Story {
     required this.title,
     required this.image,
     required this.spotName,
+    required this.creatorName,
+    required this.creatorAvatar,
+    required this.createdAt,
   });
 
   final String id;
@@ -178,14 +181,25 @@ class Story {
   final String title;
   final String image;
   final String spotName;
+  final String creatorName;
+  final String creatorAvatar;
+  final DateTime createdAt;
 
-  factory Story.fromJson(JsonMap json) => Story(
-    id: jsonString(json['id']),
-    spotId: jsonString(json['id_spot']),
-    title: jsonString(json['judul'], 'Cerita penjelajah'),
-    image: jsonString(json['url_media']),
-    spotName: jsonString(asJsonMap(json['spots'])?['nama']),
-  );
+  factory Story.fromJson(JsonMap json) {
+    final creator = asJsonMap(json['creator']);
+    return Story(
+      id: jsonString(json['id']),
+      spotId: jsonString(json['id_spot']),
+      title: jsonString(json['judul'], 'Cerita penjelajah'),
+      image: jsonString(json['url_media']),
+      spotName: jsonString(asJsonMap(json['spots'])?['nama']),
+      creatorName: jsonString(creator?['nama'], 'Penjelajah'),
+      creatorAvatar: jsonString(creator?['foto_profil']),
+      createdAt:
+          DateTime.tryParse(jsonString(json['created_at'])) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
 }
 
 class TravelCollection {
@@ -252,7 +266,6 @@ class ExplorerTip {
     required this.id,
     required this.authorName,
     required this.content,
-    required this.rating,
     required this.createdAt,
     required this.voteCount,
   });
@@ -260,7 +273,6 @@ class ExplorerTip {
   final String id;
   final String authorName;
   final String content;
-  final double rating;
   final DateTime createdAt;
   final int voteCount;
 
@@ -276,13 +288,30 @@ class ExplorerTip {
       id: jsonString(json['id']),
       authorName: jsonString(author?['nama'], 'Penjelajah lokal'),
       content: jsonString(json['isi_tips']),
-      rating: _asDouble(json['rating_bintang']) ?? 0,
       createdAt:
           DateTime.tryParse(jsonString(json['created_at'])) ??
           DateTime.fromMillisecondsSinceEpoch(0),
       voteCount: voteCount is num ? voteCount.toInt() : 0,
     );
   }
+}
+
+class SpotRatingSummary {
+  const SpotRatingSummary({
+    required this.average,
+    required this.count,
+    required this.myRating,
+  });
+
+  final double average;
+  final int count;
+  final int? myRating;
+
+  factory SpotRatingSummary.fromJson(JsonMap json) => SpotRatingSummary(
+    average: _asDouble(json['average_rating']) ?? 0,
+    count: jsonInt(json['rating_count']) ?? 0,
+    myRating: jsonInt(json['my_rating']),
+  );
 }
 
 double? _asDouble(Object? value) {

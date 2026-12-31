@@ -15,6 +15,10 @@ Lima Puluh Kota, backed by Supabase.
    [`supabase/spot_media_carousel.sql`](./supabase/spot_media_carousel.sql) to
    add media ordering and enforce the 10-file limit. This migration is already
    included in `schema.sql` for new projects.
+   Run [`supabase/separate_spot_ratings.sql`](./supabase/separate_spot_ratings.sql)
+   for existing projects to move tip scores into standalone spot ratings and
+   remove the old rating column from tips. New projects get this from
+   `schema.sql`.
    If guest browsing reports a permission error for `users`, run
    [`supabase/fix_anon_profile_read.sql`](./supabase/fix_anon_profile_read.sql)
    to grant access to the safe public profile view without exposing emails.

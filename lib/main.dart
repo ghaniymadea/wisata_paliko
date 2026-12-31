@@ -7,6 +7,7 @@ import 'package:camera/camera.dart' as camera;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
@@ -82,19 +83,19 @@ Future<void> _initializeMotion() async {
   }
 }
 
-const _forest = Color(0xFF174A36);
+const _forest = Color(0xFF174A35);
 const _leaf = Color(0xFF34745A);
 const _clay = Color(0xFFB78B55);
-const _ink = Color(0xFF202A24);
-const _muted = Color(0xFF747D74);
-const _paper = Color(0xFFF5F3ED);
-const _night = Color(0xFF101713);
+const _ink = Color(0xFF1C241F);
+const _muted = Color(0xFF5C665F);
+const _paper = Color(0xFFF5F4EE);
+const _night = Color(0xFF0F1511);
 const _nightSurface = Color(0xFF18211B);
 const _nightRaised = Color(0xFF202B23);
-const _nightSage = Color(0xFFA5D59A);
+const _nightSage = Color(0xFFA8D89A);
 const _nightEucalyptus = Color(0xFF8FBEA8);
 const _nightMint = Color(0xFF84D3C0);
-const _nightOutline = Color(0xFF3A4A3E);
+const _nightOutline = Color(0xFF2A362D);
 
 void _configureAndroidPhotoPicker() {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
@@ -288,6 +289,122 @@ Future<({double latitude, double longitude})?> _resolveMapsLink(
     // Pengguna tetap bisa memakai input koordinat manual.
   }
   return null;
+}
+
+Future<({double latitude, double longitude})?> _pickSpotCoordinates(
+  BuildContext context, {
+  double? initialLatitude,
+  double? initialLongitude,
+}) {
+  const defaultCenter = LatLng(-0.2299, 100.6320);
+  final hasInitialPoint =
+      initialLatitude != null && initialLongitude != null;
+  final initialPoint =
+      initialLatitude != null && initialLongitude != null
+      ? LatLng(initialLatitude, initialLongitude)
+      : defaultCenter;
+  LatLng? selectedPoint = hasInitialPoint ? initialPoint : null;
+
+  return showDialog<({double latitude, double longitude})>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Pilih lokasi di peta'),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 360,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: initialPoint,
+                      initialZoom: hasInitialPoint ? 15 : 10.5,
+                      onTap: (_, point) =>
+                          setDialogState(() => selectedPoint = point),
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        maxZoom: 19,
+                        userAgentPackageName: 'com.luakexplorer.wisata_paliko',
+                      ),
+                      if (selectedPoint != null)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: selectedPoint!,
+                              width: 42,
+                              height: 46,
+                              alignment: Alignment.topCenter,
+                              child: const Icon(
+                                Icons.location_pin,
+                                color: _forest,
+                                size: 42,
+                              ),
+                            ),
+                          ],
+                        ),
+                      const RichAttributionWidget(
+                        alignment: AttributionAlignment.bottomRight,
+                        attributions: [
+                          TextSourceAttribution('© OpenStreetMap contributors'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    selectedPoint == null
+                        ? Icons.touch_app_outlined
+                        : Icons.check_circle_outline,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      selectedPoint == null
+                          ? 'Ketuk peta untuk meletakkan penanda lokasi.'
+                          : 'Titik terpilih: ${selectedPoint!.latitude.toStringAsFixed(5)}, ${selectedPoint!.longitude.toStringAsFixed(5)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton.icon(
+            onPressed: selectedPoint == null
+                ? null
+                : () => Navigator.pop(
+                    dialogContext,
+                    (
+                      latitude: selectedPoint!.latitude,
+                      longitude: selectedPoint!.longitude,
+                    ),
+                  ),
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Gunakan lokasi'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<void> _shareSpot(
@@ -773,6 +890,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fade;
+  late final Animation<double> _reveal;
   late final Animation<double> _scale;
   late final Animation<double> _logoRotation;
   late final Animation<double> _brandFade;
@@ -803,9 +921,15 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     )..forward();
-    _fade = CurvedAnimation(
+    _fade = Tween<double>(begin: 0.82, end: 1).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0, 0.4, curve: Curves.easeOutCubic),
+      ),
+    );
+    _reveal = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0, 0.4, curve: Curves.easeOutCubic),
+      curve: const Interval(0, 0.48, curve: Curves.easeOutCubic),
     );
     _scale = Tween<double>(begin: 0.72, end: 1).animate(
       CurvedAnimation(
@@ -912,7 +1036,14 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
+    backgroundColor: const Color(0xFF07170E),
+    body: AnimatedBuilder(
+      animation: _reveal,
+      builder: (context, child) => ClipPath(
+        clipper: _SplashRevealClipper(progress: _reveal.value),
+        child: child,
+      ),
+      child: DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -1032,7 +1163,35 @@ class _SplashScreenState extends State<SplashScreen>
         ),
       ),
     ),
+    ),
   );
+}
+
+class _SplashRevealClipper extends CustomClipper<ui.Path> {
+  const _SplashRevealClipper({required this.progress});
+
+  final double progress;
+
+  @override
+  ui.Path getClip(Size size) {
+    final center = Offset(size.width / 2, size.height / 2 - 58);
+    final corners = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ];
+    var maxRadius = 0.0;
+    for (final corner in corners) {
+      maxRadius = math.max(maxRadius, (corner - center).distance);
+    }
+    final radius = 58 + (maxRadius + 1 - 58) * progress;
+    return ui.Path()..addOval(Rect.fromCircle(center: center, radius: radius));
+  }
+
+  @override
+  bool shouldReclip(covariant _SplashRevealClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
 
 class _SplashBackdropPainter extends CustomPainter {
@@ -1232,7 +1391,7 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 34),
+                        const SizedBox(height: 24),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: Text(
@@ -1240,9 +1399,9 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 14),
                         SizedBox(
-                          height: 104,
+                          height: 192,
                           child: ListView.separated(
                             padding: EdgeInsets.symmetric(
                               horizontal: horizontalPadding,
@@ -1250,26 +1409,99 @@ class _HomeLoadingViewState extends State<_HomeLoadingView>
                             scrollDirection: Axis.horizontal,
                             itemCount: 6,
                             separatorBuilder: (context, index) =>
-                                const SizedBox(width: 14),
-                            itemBuilder: (context, index) => Column(
-                              children: [
-                                _HomeSkeletonBlock(
-                                  shimmer: _shimmer.value,
-                                  width: 56,
-                                  height: 56,
-                                  radius: 28,
+                                const SizedBox(width: 10),
+                            itemBuilder: (context, index) => ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
+                              child: SizedBox(
+                                width: 128,
+                                height: 192,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    _HomeSkeletonBlock(
+                                      shimmer: _shimmer.value,
+                                      width: 128,
+                                      height: 192,
+                                      radius: 18,
+                                    ),
+                                    if (index == 0)
+                                      Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            width: 38,
+                                            height: 38,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: scheme.primary
+                                                    .withValues(alpha: 0.62),
+                                                width: 2,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              Icons.add_rounded,
+                                              color: scheme.primary,
+                                              size: 27,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 9),
+                                          Text(
+                                            'Tambah cerita',
+                                            style: TextStyle(
+                                              color: scheme.onSurfaceVariant,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    else
+                                      Positioned(
+                                        left: 8,
+                                        right: 7,
+                                        bottom: 10,
+                                        child: Row(
+                                          children: [
+                                            _HomeSkeletonBlock(
+                                              shimmer: _shimmer.value,
+                                              width: 34,
+                                              height: 34,
+                                              radius: 17,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  _HomeSkeletonBlock(
+                                                    shimmer: _shimmer.value,
+                                                    width: 58,
+                                                    height: 7,
+                                                    radius: 4,
+                                                  ),
+                                                  const SizedBox(height: 5),
+                                                  _HomeSkeletonBlock(
+                                                    shimmer: _shimmer.value,
+                                                    width: 42,
+                                                    height: 6,
+                                                    radius: 3,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
-                                _HomeSkeletonBlock(
-                                  shimmer: _shimmer.value,
-                                  width: 46,
-                                  height: 6,
-                                  radius: 3,
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
+                        const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.topCenter,
                           child: ConstrainedBox(
@@ -1551,14 +1783,17 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         seedColor: _forest,
         primary: _forest,
         secondary: _clay,
-        surface: _paper,
+        surface: Colors.white,
+        onSurface: _ink,
+        onSurfaceVariant: _muted,
+        outlineVariant: const Color(0xFFE2E4DC),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: _paper,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        shape: Border(bottom: BorderSide(color: Color(0xFFE9E4D9))),
+        shape: Border(bottom: BorderSide(color: Color(0xFFE2E4DC))),
         titleTextStyle: TextStyle(
           fontFamily: 'serif',
           color: _ink,
@@ -1575,11 +1810,11 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0xFFE8E2D5)),
+          side: const BorderSide(color: Color(0xFFE2E4DC)),
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: Color(0xFFE5E4DC),
+        color: Color(0xFFE2E4DC),
         thickness: 1,
         space: 1,
       ),
@@ -1590,7 +1825,7 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         elevation: 18,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(26),
-          side: const BorderSide(color: Color(0xFFE8E2D5)),
+          side: const BorderSide(color: Color(0xFFE2E4DC)),
         ),
         titleTextStyle: const TextStyle(
           fontFamily: 'serif',
@@ -1786,9 +2021,9 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         tertiaryContainer: const Color(0xFF005047),
         onTertiaryContainer: const Color(0xFFA2F2E0),
         surface: _nightSurface,
-        onSurface: const Color(0xFFE6EEE7),
-        onSurfaceVariant: const Color(0xFFB1BEB2),
-        outline: const Color(0xFF849388),
+        onSurface: const Color(0xFFEEF3EC),
+        onSurfaceVariant: const Color(0xFFA3B0A5),
+        outline: const Color(0xFFA3B0A5),
         outlineVariant: _nightOutline,
       ),
       appBarTheme: const AppBarTheme(
@@ -1798,7 +2033,7 @@ class _LuakExplorerAppState extends State<LuakExplorerApp> {
         shape: Border(bottom: BorderSide(color: _nightOutline)),
         titleTextStyle: TextStyle(
           fontFamily: 'serif',
-          color: Color(0xFFE6EEE7),
+          color: Color(0xFFEEF3EC),
           fontSize: 21,
           fontWeight: FontWeight.w700,
         ),
@@ -2048,9 +2283,6 @@ class _ExplorerShellState extends State<ExplorerShell>
   final _repository = ExplorerRepository(Supabase.instance.client);
   Timer? _railHoverTimer;
   late final AnimationController _tabTransitionController;
-  bool _tabTransitioning = false;
-  bool _transitioningIn = true;
-  double _transitionDirection = 1;
   int _tab = 0;
   bool _railExtended = false;
   AppRole _role = AppRole.penjelajah;
@@ -2075,32 +2307,10 @@ class _ExplorerShellState extends State<ExplorerShell>
     });
   }
 
-  Future<void> _selectTab(int index) async {
-    if (index == _tab || index < 0 || _tabTransitioning) return;
-    _tabTransitioning = true;
-    _transitionDirection = index > _tab ? 1 : -1;
-    _transitioningIn = false;
-    try {
-      await _tabTransitionController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeInCubic,
-      );
-      if (!mounted) return;
-      setState(() {
-        _tab = index;
-        _transitioningIn = true;
-      });
-      await _tabTransitionController.animateTo(
-        1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-      );
-    } on TickerCanceled {
-      // Navigasi dapat berakhir ketika widget ini sedang dihapus.
-    } finally {
-      _tabTransitioning = false;
-    }
+  void _selectTab(int index) {
+    if (index == _tab || index < 0) return;
+    setState(() => _tab = index);
+    _tabTransitionController.forward(from: 0);
   }
 
   @override
@@ -2769,6 +2979,9 @@ class _ExplorerShellState extends State<ExplorerShell>
         spots: _spots,
         stories: _stories,
         saved: _saved,
+        isGuest: widget.isGuest,
+        onRequestRegistration: (startInSignUp) =>
+            _requestRegistration(startInSignUp: startInSignUp),
         greetingName: jsonString(_profile?['nama']).isNotEmpty
             ? jsonString(_profile?['nama'])
             : 'Penjelajah',
@@ -2950,18 +3163,18 @@ class _ExplorerShellState extends State<ExplorerShell>
         final content = AnimatedBuilder(
           animation: _tabTransitionController,
           builder: (context, child) {
-            final progress = _tabTransitionController.value;
-            final offsetDirection = _transitioningIn
-                ? _transitionDirection
-                : -_transitionDirection;
-            return Opacity(
-              opacity: progress,
-              child: Transform.translate(
-                offset: Offset(offsetDirection * 12 * (1 - progress), 0),
-                child: Transform.scale(
-                  scale: 0.985 + progress * 0.015,
-                  child: child,
-                ),
+            final animation = CurvedAnimation(
+              parent: _tabTransitionController,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.018),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
               ),
             );
           },
@@ -2983,14 +3196,20 @@ class _ExplorerShellState extends State<ExplorerShell>
                 edgeOffset: 8,
                 child: content,
               );
-        return Scaffold(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: isDark ? _night : _paper,
+            statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          ),
+          child: Scaffold(
           body: SafeArea(
             bottom: !wide,
             child: wide && !(_role == AppRole.admin && _tab == 4)
                 ? Row(
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
                           onEnter: (_) => _setRailExtended(true),
@@ -2998,7 +3217,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 420),
                             curve: Curves.easeInOutCubic,
-                            width: _railExtended ? 248 : 82,
+                            width: _railExtended ? 248 : 80,
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
@@ -3008,7 +3227,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                   scheme.surfaceContainerLow,
                                 ],
                               ),
-                              borderRadius: BorderRadius.circular(26),
+                              borderRadius: BorderRadius.circular(24),
                               border: Border.all(
                                 color: scheme.outlineVariant.withValues(
                                   alpha: isDark ? 0.72 : 0.84,
@@ -3026,7 +3245,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                               ],
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(26),
+                              borderRadius: BorderRadius.circular(24),
                               child: Stack(
                                 children: [
                                   Positioned(
@@ -3057,9 +3276,9 @@ class _ExplorerShellState extends State<ExplorerShell>
                                       Padding(
                                         padding: const EdgeInsets.fromLTRB(
                                           14,
-                                          16,
+                                          20,
                                           14,
-                                          12,
+                                          16,
                                         ),
                                         child: SizedBox(
                                           height: 48,
@@ -3153,247 +3372,11 @@ class _ExplorerShellState extends State<ExplorerShell>
                                       ),
                                       const SizedBox(height: 12),
                                       Expanded(
-                                        child: ListView.builder(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                          ),
-                                          itemCount: destinations.length,
-                                          itemBuilder: (context, index) {
-                                            final item = destinations[index];
-                                            final selected = _tab == index;
-                                            final selectedBackground =
-                                                scheme.primary;
-                                            return Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 8,
-                                              ),
-                                              child: Tooltip(
-                                                message: item.label,
-                                                child: Semantics(
-                                                  button: true,
-                                                  selected: selected,
-                                                  label: item.label,
-                                                  child: AnimatedContainer(
-                                                    duration: const Duration(
-                                                      milliseconds: 280,
-                                                    ),
-                                                    curve: Curves.easeOutCubic,
-                                                    decoration: BoxDecoration(
-                                                      color: selected
-                                                          ? null
-                                                          : Colors.transparent,
-                                                      gradient: selected
-                                                          ? LinearGradient(
-                                                              begin: Alignment
-                                                                  .topLeft,
-                                                              end: Alignment
-                                                                  .bottomRight,
-                                                              colors: [
-                                                                selectedBackground,
-                                                                Color.alphaBlend(
-                                                                  scheme.primary
-                                                                      .withValues(
-                                                                        alpha:
-                                                                            0.06,
-                                                                      ),
-                                                                  selectedBackground,
-                                                                ),
-                                                              ],
-                                                            )
-                                                          : null,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            16,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: selected
-                                                            ? scheme.primary
-                                                                  .withValues(
-                                                                    alpha: 0.16,
-                                                                  )
-                                                            : Colors
-                                                                  .transparent,
-                                                      ),
-                                                      boxShadow: selected
-                                                          ? [
-                                                              BoxShadow(
-                                                                color: scheme
-                                                                    .primary
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          isDark
-                                                                          ? 0.12
-                                                                          : 0.08,
-                                                                    ),
-                                                                blurRadius: 16,
-                                                                offset:
-                                                                    const Offset(
-                                                                      0,
-                                                                      4,
-                                                                    ),
-                                                              ),
-                                                            ]
-                                                          : null,
-                                                    ),
-                                                    child: Material(
-                                                      color: Colors.transparent,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            16,
-                                                          ),
-                                                      child: InkWell(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              16,
-                                                            ),
-                                                        hoverColor: scheme
-                                                            .primary
-                                                            .withValues(
-                                                              alpha: 0.06,
-                                                            ),
-                                                        splashColor: scheme
-                                                            .primary
-                                                            .withValues(
-                                                              alpha: 0.12,
-                                                            ),
-                                                        onTap: () =>
-                                                            _selectTab(index),
-                                                        child: SizedBox(
-                                                          height: 54,
-                                                          child: Stack(
-                                                            alignment: Alignment
-                                                                .centerLeft,
-                                                            children: [
-                                                              Row(
-                                                                children: [
-                                                                  SizedBox(
-                                                                    width: 62,
-                                                                    child: Center(
-                                                                      child: AnimatedSwitcher(
-                                                                        duration: const Duration(
-                                                                          milliseconds:
-                                                                              240,
-                                                                        ),
-                                                                        switchInCurve:
-                                                                            Curves.easeOutBack,
-                                                                        switchOutCurve:
-                                                                            Curves.easeInCubic,
-                                                                        transitionBuilder: (child, animation) => FadeTransition(
-                                                                          opacity:
-                                                                              animation,
-                                                                          child: ScaleTransition(
-                                                                            scale:
-                                                                                animation,
-                                                                            child:
-                                                                                child,
-                                                                          ),
-                                                                        ),
-                                                                        child: IconTheme(
-                                                                          key: ValueKey(
-                                                                            '${item.label}-$selected',
-                                                                          ),
-                                                                          data: IconThemeData(
-                                                                            color:
-                                                                                selected
-                                                                                ? scheme.onPrimary
-                                                                                : scheme.onSurfaceVariant,
-                                                                          ),
-                                                                          child:
-                                                                              selected
-                                                                              ? item.selectedIcon ?? item.icon
-                                                                              : item.icon,
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                  ClipRect(
-                                                                    child: AnimatedContainer(
-                                                                      duration: const Duration(
-                                                                        milliseconds:
-                                                                            360,
-                                                                      ),
-                                                                      curve: Curves
-                                                                          .easeInOutCubic,
-                                                                      width:
-                                                                          _railExtended
-                                                                          ? 150
-                                                                          : 0,
-                                                                      child: AnimatedOpacity(
-                                                                        opacity:
-                                                                            _railExtended
-                                                                            ? 1
-                                                                            : 0,
-                                                                        duration: const Duration(
-                                                                          milliseconds:
-                                                                              220,
-                                                                        ),
-                                                                        child: Padding(
-                                                                          padding: const EdgeInsets.only(
-                                                                            left:
-                                                                                6,
-                                                                            right:
-                                                                                10,
-                                                                          ),
-                                                                          child: Text(
-                                                                            item.label,
-                                                                            maxLines:
-                                                                                1,
-                                                                            overflow:
-                                                                                TextOverflow.ellipsis,
-                                                                            style: TextStyle(
-                                                                              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                                                                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                                                                              letterSpacing: selected ? 0.1 : 0,
-                                                                            ),
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                              Positioned(
-                                                                left: 2,
-                                                                child: AnimatedContainer(
-                                                                  duration:
-                                                                      const Duration(
-                                                                        milliseconds:
-                                                                            260,
-                                                                      ),
-                                                                  curve: Curves
-                                                                      .easeOutCubic,
-                                                                  width:
-                                                                      selected
-                                                                      ? 3
-                                                                      : 0,
-                                                                  height:
-                                                                      selected
-                                                                      ? 24
-                                                                      : 0,
-                                                                  decoration: BoxDecoration(
-                                                                    color: scheme
-                                                                        .onPrimary
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              0.72,
-                                                                        ),
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                          4,
-                                                                        ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          },
+                                        child: _DesktopSidebarAccordion(
+                                          destinations: destinations,
+                                          selectedIndex: _tab,
+                                          expanded: _railExtended,
+                                          onSelect: _selectTab,
                                         ),
                                       ),
                                       Padding(
@@ -3435,7 +3418,7 @@ class _ExplorerShellState extends State<ExplorerShell>
                                                   : MainAxisAlignment.center,
                                               children: [
                                                 Icon(
-                                                  Icons.location_on_rounded,
+                                                  Icons.landscape_outlined,
                                                   size: 17,
                                                   color: scheme.primary,
                                                 ),
@@ -3484,8 +3467,226 @@ class _ExplorerShellState extends State<ExplorerShell>
                   destinations: destinations,
                   onDestinationSelected: _selectTab,
                 ),
+          ),
         );
       },
+    );
+  }
+}
+
+class _DesktopSidebarAccordion extends StatefulWidget {
+  const _DesktopSidebarAccordion({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.expanded,
+    required this.onSelect,
+  });
+
+  final List<NavigationDestination> destinations;
+  final int selectedIndex;
+  final bool expanded;
+  final ValueChanged<int> onSelect;
+
+  @override
+  State<_DesktopSidebarAccordion> createState() =>
+      _DesktopSidebarAccordionState();
+}
+
+class _DesktopSidebarAccordionState extends State<_DesktopSidebarAccordion> {
+  late int _openGroup = widget.selectedIndex < 3 ? 0 : 1;
+
+  @override
+  void didUpdateWidget(covariant _DesktopSidebarAccordion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      _openGroup = widget.selectedIndex < 3 ? 0 : 1;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final groups = [
+      (title: 'Jelajahi', icon: Icons.menu_rounded, indices: [0, 1, 2]),
+      (
+        title: 'Akun',
+        icon: Icons.manage_accounts_outlined,
+        indices: List.generate(widget.destinations.length - 3, (i) => i + 3),
+      ),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      children: [
+        for (var groupIndex = 0; groupIndex < groups.length; groupIndex++)
+          Builder(
+            builder: (context) {
+              final group = groups[groupIndex];
+              final isOpen = _openGroup == groupIndex;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  children: [
+                    Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => setState(() {
+                          _openGroup = isOpen ? -1 : groupIndex;
+                        }),
+                        child: SizedBox(
+                          height: 48,
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 62,
+                                child: Icon(
+                                  group.icon,
+                                  size: 24,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              ClipRect(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeInOutCubic,
+                                  width: widget.expanded ? 122 : 0,
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 180),
+                                    opacity: widget.expanded ? 1 : 0,
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            group.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: scheme.onSurfaceVariant,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        AnimatedRotation(
+                                          duration: const Duration(
+                                            milliseconds: 220,
+                                          ),
+                                          turns: isOpen ? 0.5 : 0,
+                                          child: Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 19,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    ClipRect(
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeInOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: isOpen
+                            ? Column(
+                                children: [
+                                  for (final index in group.indices)
+                                    _SidebarAccordionItem(
+                                      destination: widget.destinations[index],
+                                      selected: widget.selectedIndex == index,
+                                      expanded: widget.expanded,
+                                      onTap: () => widget.onSelect(index),
+                                    ),
+                                ],
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _SidebarAccordionItem extends StatelessWidget {
+  const _SidebarAccordionItem({
+    required this.destination,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final NavigationDestination destination;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 10, bottom: 12),
+      child: Material(
+        color: selected ? scheme.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: IconTheme(
+                    data: IconThemeData(
+                      size: 24,
+                      color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    ),
+                    child: selected
+                        ? destination.selectedIcon ?? destination.icon
+                        : destination.icon,
+                  ),
+                ),
+                ClipRect(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeInOutCubic,
+                    width: expanded ? 132 : 0,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: expanded ? 1 : 0,
+                      child: Text(
+                        destination.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                          fontSize: 12,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3538,7 +3739,7 @@ class _AnimatedBottomNavigationBar extends StatelessWidget {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
               child: Row(
                 children: [
                   for (var index = 0; index < destinations.length; index++)
@@ -3581,7 +3782,7 @@ class _BottomNavigationItem extends StatelessWidget {
       child: Tooltip(
         message: destination.label,
         child: SizedBox(
-          height: 62,
+          height: 56,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -3594,7 +3795,7 @@ class _BottomNavigationItem extends StatelessWidget {
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 280),
                       curve: Curves.easeInOutCubic,
-                      width: selected ? 44 : 40,
+                      width: selected ? 56 : 40,
                       height: 32,
                       decoration: BoxDecoration(
                         color: selected ? null : Colors.transparent,
@@ -3630,20 +3831,28 @@ class _BottomNavigationItem extends StatelessWidget {
                       child: Center(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOutBack,
+                          switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeInCubic,
                           transitionBuilder: (child, animation) =>
                               FadeTransition(
                                 opacity: animation,
                                 child: ScaleTransition(
-                                  scale: animation,
+                                  scale: Tween<double>(
+                                    begin: 0.82,
+                                    end: 1,
+                                  ).animate(
+                                    CurvedAnimation(
+                                      parent: animation,
+                                      curve: Curves.easeOutBack,
+                                    ),
+                                  ),
                                   child: child,
                                 ),
                               ),
                           child: IconTheme(
                             key: ValueKey(selected),
                             data: IconThemeData(
-                              size: 20,
+                              size: 24,
                               color: selected
                                   ? scheme.onPrimary
                                   : scheme.onSurfaceVariant,
@@ -3663,7 +3872,7 @@ class _BottomNavigationItem extends StatelessWidget {
                         color: selected
                             ? scheme.primary
                             : scheme.onSurfaceVariant,
-                        fontSize: selected ? 10 : 9.5,
+                        fontSize: 12,
                         height: 1.1,
                         fontWeight: selected
                             ? FontWeight.w700
@@ -3692,6 +3901,8 @@ class FeedPage extends StatefulWidget {
     required this.spots,
     required this.stories,
     required this.saved,
+    required this.isGuest,
+    required this.onRequestRegistration,
     required this.greetingName,
     required this.canAddStory,
     required this.onSave,
@@ -3709,6 +3920,8 @@ class FeedPage extends StatefulWidget {
   final List<Spot> spots;
   final List<Story> stories;
   final Set<String> saved;
+  final bool isGuest;
+  final ValueChanged<bool> onRequestRegistration;
   final String greetingName;
   final bool canAddStory;
   final ValueChanged<Spot> onSave;
@@ -3731,7 +3944,9 @@ class _FeedPageState extends State<FeedPage> {
   @override
   Widget build(BuildContext context) {
     final stories = widget.stories;
-    final horizontal = MediaQuery.sizeOf(context).width >= 700 ? 28.0 : 20.0;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWebWide = screenWidth >= 900;
+    final horizontal = isWebWide ? 32.0 : screenWidth >= 700 ? 28.0 : 20.0;
     final feedSpots = widget.spots.where((spot) {
       if (_category == 2) {
         return spot.category.toLowerCase().contains('kuliner');
@@ -3744,11 +3959,21 @@ class _FeedPageState extends State<FeedPage> {
     }).toList();
 
     return LenisScroll(
-      child: CustomScrollView(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isWebWide ? 784 : double.infinity,
+          ),
+          child: CustomScrollView(
         primary: true,
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 10),
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              isWebWide ? 32 : 16,
+              horizontal,
+              0,
+            ),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
@@ -3757,31 +3982,44 @@ class _FeedPageState extends State<FeedPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
-                            BrandWordmark(
-                              text: 'Halo,',
-                              fontSize: 23,
-                              letterSpacing: 0,
+                            Text(
+                              'Halo,',
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontSize: isWebWide ? 28 : 22,
+                                height: 1,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
                             ),
-                            const SizedBox(width: 7),
+                            const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 widget.greetingName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800),
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: isWebWide ? 28 : 22,
+                                  height: 1,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 4),
                         Text(
                           'Jelajahi pesona Luak Limopuluah',
                           style: TextStyle(
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant,
-                            fontSize: 11,
+                            fontSize: isWebWide ? 14 : 13,
+                            height: 1.4,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -3790,36 +4028,85 @@ class _FeedPageState extends State<FeedPage> {
                   ),
                   IconButton(
                     style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerLow,
+                      backgroundColor: Colors.transparent,
+                      minimumSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                      shape: const CircleBorder(),
                     ),
                     tooltip: 'Cari tempat',
                     onPressed: widget.onExplore,
-                    icon: Icon(
-                      Icons.search_rounded,
-                      color: Theme.of(context).colorScheme.onSurface,
+                    icon: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.search_rounded,
+                        size: 22,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                   ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerLow,
+                  const SizedBox(width: 8),
+                  if (widget.isGuest && screenWidth < 700)
+                    SizedBox(
+                      height: 36,
+                      child: FilledButton(
+                        onPressed: () => widget.onRequestRegistration(false),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: const Text('Masuk'),
+                      ),
+                    )
+                  else
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                        shape: const CircleBorder(),
+                      ),
+                      tooltip: 'Notifikasi',
+                      onPressed: widget.onNotifications,
+                      icon: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.notifications_none_rounded,
+                          size: 22,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
                     ),
-                    tooltip: 'Notifikasi',
-                    onPressed: widget.onNotifications,
-                    icon: Icon(
-                      Icons.notifications_none_rounded,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 12),
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              widget.isGuest && !isWebWide ? 16 : isWebWide ? 24 : 20,
+              horizontal,
+              widget.isGuest && !isWebWide ? 12 : 0,
+            ),
             sliver: SliverToBoxAdapter(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -3837,15 +4124,25 @@ class _FeedPageState extends State<FeedPage> {
               ),
             ),
           ),
-          if (stories.isNotEmpty || widget.canAddStory) ...[
+          if (!widget.isGuest && (stories.isNotEmpty || widget.canAddStory)) ...[
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+              padding: EdgeInsets.fromLTRB(
+                horizontal,
+                isWebWide ? 32 : 24,
+                horizontal,
+                isWebWide ? 16 : 12,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
                     Text(
                       'Cerita di sekitar',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                      ),
                     ),
                   ],
                 ),
@@ -3853,28 +4150,37 @@ class _FeedPageState extends State<FeedPage> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: 104,
+                height: isWebWide ? 176 : 156,
                 child: ListView.separated(
                   padding: EdgeInsets.symmetric(horizontal: horizontal),
                   scrollDirection: Axis.horizontal,
                   itemCount: stories.length + (widget.canAddStory ? 1 : 0),
                   separatorBuilder: (context, index) =>
-                      const SizedBox(width: 15),
+                      const SizedBox(width: 12),
                   itemBuilder: (context, index) {
                     if (widget.canAddStory && index == 0) {
-                      return _AddStoryBubble(onTap: widget.onAddStory);
+                      return _AddStoryCard(
+                        onTap: widget.onAddStory,
+                        wide: isWebWide,
+                      );
                     }
                     final storyIndex = index - (widget.canAddStory ? 1 : 0);
                     final story = stories[storyIndex];
-                    return _StoryBubble(
-                      title: story.title,
+                    return _StoryCard(
+                      creatorName: story.creatorName,
+                      creatorAvatar: story.creatorAvatar,
+                      createdAt: story.createdAt,
                       image: story.image,
                       isNew: storyIndex == 0,
+                      wide: isWebWide,
                       onTap: () => widget.onOpenStory(story),
                     );
                   },
                 ),
               ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(height: isWebWide ? 32 : 24),
             ),
           ],
           if (feedSpots.isEmpty)
@@ -3890,20 +4196,41 @@ class _FeedPageState extends State<FeedPage> {
             SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: EdgeInsets.only(bottom: isWebWide ? 24 : 16),
                   child: _Reveal(
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 680),
+                        constraints: BoxConstraints(
+                          maxWidth: isWebWide ? 720 : 680,
+                        ),
                         child: _FeedPost(
                           spot: feedSpots[index],
                           isSaved: widget.saved.contains(feedSpots[index].id),
-                          onSave: () => widget.onSave(feedSpots[index]),
-                          onLike: () => widget.onLike(feedSpots[index]),
+                          isGuest: widget.isGuest,
+                          onSave: () => widget.isGuest
+                              ? _showGuestActionPrompt(
+                                  context,
+                                  'Masuk untuk menyimpan tempat ini',
+                                  widget.onRequestRegistration,
+                                )
+                              : widget.onSave(feedSpots[index]),
+                          onLike: () => widget.isGuest
+                              ? _showGuestActionPrompt(
+                                  context,
+                                  'Masuk untuk menyukai tempat ini',
+                                  widget.onRequestRegistration,
+                                )
+                              : widget.onLike(feedSpots[index]),
                           onShare: () => widget.onShare(feedSpots[index]),
                           onOpen: () => widget.onOpen(feedSpots[index]),
-                          onTips: () => widget.onOpenTips(feedSpots[index]),
+                          onTips: () => widget.isGuest
+                              ? _showGuestActionPrompt(
+                                  context,
+                                  'Masuk untuk melihat dan menulis komentar',
+                                  widget.onRequestRegistration,
+                                )
+                              : widget.onOpenTips(feedSpots[index]),
                         ),
                       ),
                     ),
@@ -3912,8 +4239,12 @@ class _FeedPageState extends State<FeedPage> {
                 childCount: feedSpots.length,
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: widget.isGuest && !isWebWide ? 72 : 12),
+          ),
         ],
+          ),
+        ),
       ),
     );
   }
@@ -3921,22 +4252,31 @@ class _FeedPageState extends State<FeedPage> {
   Widget _filterChip(String label, int index) {
     final selected = _category == index;
     final scheme = Theme.of(context).colorScheme;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => setState(() => _category = index),
-      backgroundColor: scheme.surface,
-      selectedColor: scheme.primary,
-      side: BorderSide(
-        color: selected ? scheme.primary : scheme.outlineVariant,
+    return SizedBox(
+        height: MediaQuery.sizeOf(context).width >= 900 ? 40 : 36,
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _category = index),
+        backgroundColor: scheme.surface,
+        selectedColor: scheme.primary,
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+        ),
+        labelStyle: TextStyle(
+          color: selected ? scheme.onPrimary : scheme.onSurface,
+          fontWeight: FontWeight.w500,
+          fontSize: MediaQuery.sizeOf(context).width >= 900 ? 14 : 13,
+        ),
+        showCheckmark: false,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width >= 900 ? 16 : 12,
+        ),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        visualDensity: VisualDensity.standard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
-      labelStyle: TextStyle(
-        color: selected ? scheme.onPrimary : scheme.onSurface,
-        fontWeight: FontWeight.w600,
-        fontSize: 12,
-      ),
-      showCheckmark: false,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
     );
   }
 }
@@ -3945,13 +4285,19 @@ class _EngagementButton extends StatelessWidget {
   const _EngagementButton({
     required this.icon,
     required this.count,
+    required this.tooltip,
     required this.onPressed,
+    this.compact = false,
+    this.hideZeroCount = false,
     this.color,
   });
 
   final IconData icon;
   final int count;
+  final String tooltip;
   final VoidCallback onPressed;
+  final bool compact;
+  final bool hideZeroCount;
   final Color? color;
 
   @override
@@ -3961,19 +4307,23 @@ class _EngagementButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          visualDensity: VisualDensity.compact,
+          tooltip: tooltip,
+          visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
           onPressed: onPressed,
-          icon: Icon(icon, size: 21, color: color ?? scheme.onSurface),
+          icon: Icon(icon, size: 24, color: color ?? scheme.onSurface),
         ),
-        Text(
-          '$count',
-          style: TextStyle(
-            color: scheme.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
+        if (!hideZeroCount || count != 0) ...[
+          const SizedBox(width: 6),
+          Text(
+            '$count',
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(width: 4),
+        ],
+        const SizedBox(width: 20),
       ],
     );
   }
@@ -3983,6 +4333,7 @@ class _FeedPost extends StatelessWidget {
   const _FeedPost({
     required this.spot,
     required this.isSaved,
+    required this.isGuest,
     required this.onSave,
     required this.onLike,
     required this.onShare,
@@ -3992,6 +4343,7 @@ class _FeedPost extends StatelessWidget {
 
   final Spot spot;
   final bool isSaved;
+  final bool isGuest;
   final VoidCallback onSave;
   final VoidCallback onLike;
   final VoidCallback onShare;
@@ -4000,10 +4352,13 @@ class _FeedPost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact = MediaQuery.sizeOf(context).width < 700;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 700;
+    final isWebWide = screenWidth >= 900;
+    final isGuestMobile = isGuest && isCompact;
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: isCompact ? 0 : 16),
+      margin: EdgeInsets.zero,
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(isCompact ? 0 : 20),
@@ -4014,10 +4369,16 @@ class _FeedPost extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(12, 3, 10, 3),
+            contentPadding: EdgeInsets.fromLTRB(
+              isWebWide ? 16 : 12,
+              isGuestMobile || isWebWide ? 20 : 3,
+              isWebWide ? 16 : 10,
+              isGuestMobile || isWebWide ? 20 : 3,
+            ),
             leading: CircleAvatar(
+              radius: isWebWide ? 22 : 20,
               backgroundColor: scheme.secondaryContainer,
-              child: Icon(Icons.person, color: scheme.primary),
+              child: Icon(Icons.person, color: scheme.primary, size: 20),
             ),
             title: Row(
               children: [
@@ -4025,9 +4386,9 @@ class _FeedPost extends StatelessWidget {
                   child: Text(
                     spot.creatorName,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: isWebWide ? 16 : 15,
                     ),
                   ),
                 ),
@@ -4039,7 +4400,10 @@ class _FeedPost extends StatelessWidget {
               '@${spot.creatorUsername} · ${spot.area}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: isWebWide ? 13 : 12,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             trailing: PopupMenuButton<String>(
               tooltip: 'Opsi spot',
@@ -4094,7 +4458,7 @@ class _FeedPost extends StatelessWidget {
             ),
           ),
           AspectRatio(
-            aspectRatio: isCompact ? 1 : 1.18,
+            aspectRatio: isWebWide ? 16 / 9 : isGuestMobile ? 1 : 4 / 5,
             child: _SpotMediaCarousel(
               media: spot.media,
               fallbackImage: spot.image,
@@ -4102,11 +4466,15 @@ class _FeedPost extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            padding: isGuestMobile
+                ? const EdgeInsets.fromLTRB(20, 20, 20, 16)
+                : const EdgeInsets.fromLTRB(14, 10, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                SizedBox(
+                  height: 48,
+                  child: Row(
                   children: [
                     _EngagementButton(
                       icon: spot.likedByMe
@@ -4116,16 +4484,25 @@ class _FeedPost extends StatelessWidget {
                           ? const Color(0xFFE05252)
                           : scheme.onSurface,
                       count: spot.likeCount,
+                      tooltip: spot.likedByMe ? 'Batal suka' : 'Suka',
+                      compact: isGuestMobile,
+                      hideZeroCount: isGuestMobile,
                       onPressed: onLike,
                     ),
                     _EngagementButton(
-                      icon: Icons.mode_comment_outlined,
+                      icon: Icons.chat_bubble_outline_rounded,
                       count: spot.tipCount,
+                      tooltip: 'Komentar dan tips',
+                      compact: isGuestMobile,
+                      hideZeroCount: isGuestMobile,
                       onPressed: onTips,
                     ),
                     _EngagementButton(
-                      icon: Icons.send_outlined,
+                      icon: Icons.ios_share_rounded,
                       count: spot.shareCount,
+                      tooltip: 'Bagikan spot',
+                      compact: isGuestMobile,
+                      hideZeroCount: isGuestMobile,
                       onPressed: onShare,
                     ),
                     const Spacer(),
@@ -4138,49 +4515,55 @@ class _FeedPost extends StatelessWidget {
                       ),
                     ),
                   ],
+                  ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: isGuestMobile ? 16 : 4),
                 Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
                         text: spot.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: isGuestMobile ? 15 : 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       TextSpan(text: ' ${spot.description}'),
                     ],
                   ),
-                  maxLines: 3,
+                  maxLines: isGuestMobile ? 2 : 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, height: 1.45),
                 ),
-                const SizedBox(height: 9),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: onTips,
-                        style: TextButton.styleFrom(
-                          minimumSize: Size.zero,
-                          padding: EdgeInsets.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(
-                          spot.tipCount == 0
-                              ? 'Tulis tips pertama'
-                              : 'Lihat semua ${spot.tipCount} tips warga',
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                if (!isGuestMobile) ...[
+                  const SizedBox(height: 9),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: onTips,
+                          style: TextButton.styleFrom(
+                            minimumSize: Size.zero,
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            spot.tipCount == 0
+                                ? 'Tulis tips pertama'
+                                : 'Lihat semua ${spot.tipCount} tips warga',
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -5174,6 +5557,31 @@ class _ExplorePageState extends State<ExplorePage> {
                         },
                       ),
                       const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 46),
+                        ),
+                        onPressed: () async {
+                          final coordinates = await _pickSpotCoordinates(
+                            context,
+                            initialLatitude: double.tryParse(latitude.text),
+                            initialLongitude: double.tryParse(longitude.text),
+                          );
+                          if (!context.mounted || coordinates == null) return;
+                          setDialogState(() {
+                            latitude.text = coordinates.latitude.toString();
+                            longitude.text = coordinates.longitude.toString();
+                            googleMapsLink.clear();
+                          });
+                        },
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: Text(
+                          latitude.text.trim().isEmpty
+                              ? 'Pilih titik lokasi di peta'
+                              : 'Ubah titik lokasi di peta',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
@@ -6830,17 +7238,43 @@ class SpotDetailPage extends StatefulWidget {
 class _SpotDetailPageState extends State<SpotDetailPage> {
   late bool _isSaved;
   late Future<List<ExplorerTip>> _tips;
+  late Future<SpotRatingSummary> _rating;
+  bool _savingRating = false;
 
   @override
   void initState() {
     super.initState();
     _isSaved = widget.isSaved;
     _tips = widget.repository.getTips(widget.spot.id);
+    _rating = widget.repository.getSpotRating(widget.spot.id);
   }
 
   Future<void> _saveSpot() async {
     final success = await widget.onSave();
     if (success && mounted) setState(() => _isSaved = !_isSaved);
+  }
+
+  Future<void> _rateSpot(int rating) async {
+    if (widget.isGuest) {
+      widget.onRequestRegistration();
+      return;
+    }
+    if (_savingRating) return;
+    setState(() => _savingRating = true);
+    try {
+      await widget.repository.rateSpot(spotId: widget.spot.id, rating: rating);
+      if (!mounted) return;
+      setState(() {
+        _rating = widget.repository.getSpotRating(widget.spot.id);
+        _savingRating = false;
+      });
+      _showMessage(context, 'Rating berhasil disimpan.');
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _savingRating = false);
+        _showMessage(context, 'Rating gagal disimpan: $error');
+      }
+    }
   }
 
   Future<void> _reportSpot() async {
@@ -6906,12 +7340,11 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
       return;
     }
     final contentController = TextEditingController();
-    var rating = 5.0;
     final formKey = GlobalKey<FormState>();
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, _) => AlertDialog(
           title: const Text('Tulis tips warga'),
           contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
           content: Form(
@@ -6929,29 +7362,6 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                   validator: (value) => (value?.trim().isEmpty ?? true)
                       ? 'Tips tidak boleh kosong'
                       : null,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Text('Rating'),
-                    const SizedBox(width: 12),
-                    DropdownButton<double>(
-                      value: rating,
-                      items: [1, 2, 3, 4, 5]
-                          .map(
-                            (value) => DropdownMenuItem(
-                              value: value.toDouble(),
-                              child: Text('$value bintang'),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => rating = value);
-                        }
-                      },
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -6979,7 +7389,6 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
         await widget.repository.addTip(
           spotId: widget.spot.id,
           content: contentController.text.trim(),
-          rating: rating,
         );
         if (mounted) {
           setState(() => _tips = widget.repository.getTips(widget.spot.id));
@@ -7164,6 +7573,31 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                           setDialogState(() => districtId = value),
                     ),
                   const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 46),
+                    ),
+                    onPressed: () async {
+                      final coordinates = await _pickSpotCoordinates(
+                        context,
+                        initialLatitude: double.tryParse(latitude.text),
+                        initialLongitude: double.tryParse(longitude.text),
+                      );
+                      if (!context.mounted || coordinates == null) return;
+                      setDialogState(() {
+                        latitude.text = coordinates.latitude.toString();
+                        longitude.text = coordinates.longitude.toString();
+                        googleMapsLink.clear();
+                      });
+                    },
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: Text(
+                      latitude.text.trim().isEmpty
+                          ? 'Pilih titik lokasi di peta'
+                          : 'Ubah titik lokasi di peta',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -7782,12 +8216,42 @@ class _SpotDetailPageState extends State<SpotDetailPage> {
                     detail: 'Jaga kebersihan kawasan geopark.',
                   ),
                   const SizedBox(height: 20),
+                  const _SectionHeading(
+                    icon: Icons.star_outline_rounded,
+                    title: 'Rating pengunjung',
+                  ),
+                  const SizedBox(height: 10),
+                  FutureBuilder<SpotRatingSummary>(
+                    future: _rating,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Text(
+                          'Rating gagal dimuat: ${snapshot.error}',
+                          style: const TextStyle(color: Color(0xFFB42318)),
+                        );
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const LinearProgressIndicator();
+                      }
+                      return _SpotRatingCard(
+                        summary: snapshot.data ??
+                            const SpotRatingSummary(
+                              average: 0,
+                              count: 0,
+                              myRating: null,
+                            ),
+                        isSaving: _savingRating,
+                        onRate: _rateSpot,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 22),
                   Row(
                     children: [
                       const Expanded(
                         child: _SectionHeading(
                           icon: Icons.chat_bubble_outline,
-                          title: 'Catatan Penjelajah',
+                          title: 'Komentar & Tips',
                         ),
                       ),
                       TextButton.icon(
@@ -8092,6 +8556,93 @@ class _TipRow extends StatelessWidget {
   }
 }
 
+class _SpotRatingCard extends StatelessWidget {
+  const _SpotRatingCard({
+    required this.summary,
+    required this.isSaving,
+    required this.onRate,
+  });
+
+  final SpotRatingSummary summary;
+  final bool isSaving;
+  final ValueChanged<int> onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.star_rounded, color: scheme.secondary, size: 22),
+              const SizedBox(width: 7),
+              Text(
+                summary.count == 0
+                    ? 'Belum ada rating'
+                    : '${summary.average.toStringAsFixed(1)} / 5',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (summary.count > 0) ...[
+                const SizedBox(width: 5),
+                Text(
+                  '· ${summary.count} rating',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var value = 1; value <= 5; value++)
+                IconButton(
+                  tooltip: 'Beri $value bintang',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: isSaving ? null : () => onRate(value),
+                  icon: Icon(
+                    value <= (summary.myRating ?? 0)
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: scheme.secondary,
+                    size: 30,
+                  ),
+                ),
+            ],
+          ),
+          Center(
+            child: Text(
+              summary.myRating == null
+                  ? 'Tekan bintang untuk memberi rating'
+                  : 'Rating Anda: ${summary.myRating} bintang · tekan untuk mengubah',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.tip, required this.onHelpful});
 
@@ -8139,14 +8690,6 @@ class _ReviewCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                ),
-                Icon(Icons.star, color: scheme.secondary, size: 15),
-                Text(
-                  ' ${tip.rating.toStringAsFixed(1)}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
                   ),
                 ),
               ],
@@ -8496,100 +9039,195 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
   );
 }
 
-class _AddStoryBubble extends StatelessWidget {
-  const _AddStoryBubble({required this.onTap});
+class _AddStoryCard extends StatelessWidget {
+  const _AddStoryCard({required this.onTap, required this.wide});
 
   final VoidCallback onTap;
+  final bool wide;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: SizedBox(
-      width: 68,
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Tambah cerita',
+      child: Material(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: wide ? 120 : 104,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: Theme.of(context).colorScheme.primary,
-                width: 2,
+                color: scheme.outlineVariant.withValues(alpha: 0.65),
               ),
             ),
-            child: Icon(
-              Icons.add_rounded,
-              color: Theme.of(context).colorScheme.primary,
-              size: 30,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.62),
+                      width: 2,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: scheme.primary,
+                    size: 40,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  'Tambah cerita',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 5),
-          Text(
-            'Tambah',
-            maxLines: 1,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({
-    required this.title,
+class _StoryCard extends StatelessWidget {
+  const _StoryCard({
+    required this.creatorName,
+    required this.creatorAvatar,
+    required this.createdAt,
     required this.image,
     required this.isNew,
+    required this.wide,
     required this.onTap,
   });
 
-  final String title;
+  final String creatorName;
+  final String creatorAvatar;
+  final DateTime createdAt;
   final String image;
   final bool isNew;
+  final bool wide;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 68,
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isNew ? _clay : const Color(0xFFD9E5D8),
-                  width: 2,
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Cerita dari $creatorName, ${_compactTimeAgo(createdAt)}',
+      child: Material(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: wide ? 120 : 104,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (image.isNotEmpty)
+                  Image.network(
+                    image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => const Center(
+                      child: Icon(Icons.image_not_supported_outlined),
+                    ),
+                  )
+                else
+                  const Center(child: Icon(Icons.auto_stories_rounded)),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xD9000000)],
+                      stops: [0.38, 1],
+                    ),
+                  ),
                 ),
-              ),
-              child: CircleAvatar(
-                radius: 27,
-                backgroundColor: const Color(0xFFE8F1E8),
-                backgroundImage: image.isEmpty ? null : NetworkImage(image),
-                child: image.isEmpty ? const _LogoImage(size: 54) : null,
-              ),
+                Positioned(
+                  left: 8,
+                  right: 7,
+                  bottom: 10,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: isNew ? scheme.primary : Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: ClipOval(
+                          child: creatorAvatar.isEmpty
+                              ? Container(
+                                  color: scheme.surfaceContainerHighest,
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    size: 21,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                )
+                              : Image.network(
+                                  creatorAvatar,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Icon(
+                                        Icons.person_rounded,
+                                        size: 21,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              creatorName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              _compactTimeAgo(createdAt),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 5),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -8602,13 +9240,13 @@ class _BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 42,
-      height: 42,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const _LogoImage(size: 42),
+      child: const _LogoImage(size: 48),
     );
   }
 }
@@ -8702,6 +9340,90 @@ String _timeAgo(DateTime dateTime) {
   return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
 }
 
+String _compactTimeAgo(DateTime dateTime) {
+  final difference = DateTime.now().difference(dateTime);
+  if (difference.isNegative || difference.inMinutes < 1) return 'Baru saja';
+  if (difference.inMinutes < 60) return '${difference.inMinutes} mnt lalu';
+  if (difference.inHours < 24) return '${difference.inHours} jam lalu';
+  if (difference.inDays < 30) return '${difference.inDays} hari lalu';
+  return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+}
+
+Future<void> _showGuestActionPrompt(
+  BuildContext context,
+  String message,
+  ValueChanged<bool> onRequestRegistration,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              message,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      onRequestRegistration(false);
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      foregroundColor: scheme.primary,
+                      side: BorderSide(color: scheme.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Masuk'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      onRequestRegistration(true);
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Daftar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> _showTipsSheet(
   BuildContext context,
   ExplorerRepository repository,
@@ -8760,7 +9482,6 @@ class _TipsSheetState extends State<_TipsSheet> {
       await widget.repository.addTip(
         spotId: widget.spot.id,
         content: content,
-        rating: 5,
       );
       _controller.clear();
       setState(() {

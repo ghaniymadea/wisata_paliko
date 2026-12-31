@@ -314,7 +314,10 @@ class ExplorerRepository {
   Future<List<Story>> getActiveStories() async {
     final rows = await _client
         .from('cerita')
-        .select('id,id_spot,judul,url_media,spots(nama)')
+        .select(
+          'id,id_spot,judul,url_media,created_at,spots(nama),'
+          'creator:public_profiles!cerita_id_penulis_fkey(nama,foto_profil)',
+        )
         .gt('kedaluwarsa_pada', DateTime.now().toUtc().toIso8601String())
         .order('created_at', ascending: false);
     return rows.map((row) => Story.fromJson(row)).toList();
@@ -344,25 +347,49 @@ class ExplorerRepository {
     final rows = await _client
         .from('tips_warga')
         .select(
-          'id,isi_tips,rating_bintang,created_at,'
-          'users!tips_warga_id_penulis_fkey(nama),vote_tips(count)',
+          'id,isi_tips,created_at,users!tips_warga_id_penulis_fkey(nama),'
+          'vote_tips(count)',
         )
         .eq('id_spot', spotId)
         .order('created_at', ascending: false);
     return rows.map((row) => ExplorerTip.fromJson(row)).toList();
   }
 
+  Future<SpotRatingSummary> getSpotRating(String spotId) async {
+    final response = await _client.rpc(
+      'get_spot_rating_summary',
+      params: {'p_id_spot': spotId},
+    );
+    final rows = response is List ? response : [response];
+    if (rows.isEmpty) {
+      return const SpotRatingSummary(average: 0, count: 0, myRating: null);
+    }
+    return SpotRatingSummary.fromJson(asJsonMap(rows.first) ?? const {});
+  }
+
+  Future<void> rateSpot({
+    required String spotId,
+    required int rating,
+  }) async {
+    if (rating < 1 || rating > 5) {
+      throw RangeError.range(rating, 1, 5, 'rating');
+    }
+    await _client.from('spot_ratings').upsert({
+      'id_spot': spotId,
+      'id_user': _requireUserId(),
+      'rating_bintang': rating,
+    }, onConflict: 'id_spot,id_user');
+  }
+
   Future<void> addTip({
     required String spotId,
     required String content,
-    required double rating,
   }) async {
     final userId = _requireUserId();
     await _client.from('tips_warga').insert({
       'id_spot': spotId,
       'id_penulis': userId,
       'isi_tips': content,
-      'rating_bintang': rating,
     });
   }
 

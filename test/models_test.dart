@@ -30,11 +30,10 @@ void main() {
     expect(spot.creatorUsername, 'rani');
   });
 
-  test('tip maps rating, author, and vote count', () {
+  test('tip maps comment, author, and vote count independently of ratings', () {
     final tip = ExplorerTip.fromJson({
       'id': 'tip-1',
       'isi_tips': 'Datang pagi hari',
-      'rating_bintang': 4.5,
       'created_at': '2026-01-01T00:00:00Z',
       'users': {'nama': 'Rani'},
       'vote_tips': [
@@ -43,8 +42,20 @@ void main() {
     });
 
     expect(tip.authorName, 'Rani');
-    expect(tip.rating, 4.5);
+    expect(tip.content, 'Datang pagi hari');
     expect(tip.voteCount, 3);
+  });
+
+  test('spot rating summary maps aggregate and current user rating', () {
+    final rating = SpotRatingSummary.fromJson({
+      'average_rating': 4.25,
+      'rating_count': 8,
+      'my_rating': 5,
+    });
+
+    expect(rating.average, 4.25);
+    expect(rating.count, 8);
+    expect(rating.myRating, 5);
   });
 
   test('missing spot relations use safe display values', () {
@@ -64,6 +75,22 @@ void main() {
 
     expect(spot.creatorName, 'Rani');
     expect(spot.creatorUsername, 'rani');
+  });
+
+  test('story reads author details and creation time', () {
+    final story = Story.fromJson({
+      'id': 'story-1',
+      'judul': 'Pagi di Harau',
+      'created_at': '2026-01-01T00:00:00Z',
+      'creator': {
+        'nama': 'Rani',
+        'foto_profil': 'https://example.test/rani.jpg',
+      },
+    });
+
+    expect(story.creatorName, 'Rani');
+    expect(story.creatorAvatar, 'https://example.test/rani.jpg');
+    expect(story.createdAt, DateTime.utc(2026, 1, 1));
   });
 
   test('spot sorts photo and video media and picks a photo cover', () {

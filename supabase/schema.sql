@@ -166,8 +166,15 @@ create table if not exists public.tips_warga (
   id_spot uuid not null references public.spots(id) on delete cascade,
   id_penulis uuid not null references public.users(id),
   isi_tips text not null check (char_length(isi_tips) between 1 and 500),
-  rating_bintang numeric(2, 1) not null check (rating_bintang between 1 and 5),
   created_at timestamptz not null default now()
+);
+
+create table if not exists public.spot_ratings (
+  id_spot uuid not null references public.spots(id) on delete cascade,
+  id_user uuid not null references public.users(id) on delete cascade,
+  rating_bintang smallint not null check (rating_bintang between 1 and 5),
+  created_at timestamptz not null default now(),
+  primary key (id_spot, id_user)
 );
 
 create table if not exists public.vote_tips (
@@ -177,6 +184,33 @@ create table if not exists public.vote_tips (
   created_at timestamptz not null default now(),
   unique (id_tips, id_user)
 );
+
+create or replace function public.get_spot_rating_summary(p_id_spot uuid)
+returns table (
+  average_rating numeric,
+  rating_count bigint,
+  my_rating smallint
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select
+    coalesce(avg(r.rating_bintang), 0)::numeric(3, 2),
+    count(*)::bigint,
+    (
+      select mine.rating_bintang
+      from public.spot_ratings mine
+      where mine.id_spot = p_id_spot
+        and mine.id_user = (select auth.uid())
+      limit 1
+    )
+  from public.spot_ratings r
+  where r.id_spot = p_id_spot;
+$$;
+
+revoke all on function public.get_spot_rating_summary(uuid) from public;
 
 create table if not exists public.koleksi (
   id uuid primary key default extensions.gen_random_uuid(),
@@ -523,6 +557,7 @@ alter table public.spots enable row level security;
 alter table public.media_spot enable row level security;
 alter table public.cerita enable row level security;
 alter table public.tips_warga enable row level security;
+alter table public.spot_ratings enable row level security;
 alter table public.vote_tips enable row level security;
 alter table public.koleksi enable row level security;
 alter table public.detail_koleksi enable row level security;
@@ -657,6 +692,31 @@ drop policy if exists tips_owner_update on public.tips_warga;
 create policy tips_owner_update on public.tips_warga
 for update to authenticated using (id_penulis = auth.uid())
 with check (id_penulis = auth.uid());
+
+drop policy if exists spot_ratings_owner_read on public.spot_ratings;
+create policy spot_ratings_owner_read on public.spot_ratings
+for select to authenticated using (id_user = auth.uid());
+drop policy if exists spot_ratings_owner_insert on public.spot_ratings;
+create policy spot_ratings_owner_insert on public.spot_ratings
+for insert to authenticated
+with check (
+  id_user = auth.uid()
+  and exists (
+    select 1 from public.spots s
+    where s.id = id_spot and s.id_status_verifikasi = 2
+  )
+);
+drop policy if exists spot_ratings_owner_update on public.spot_ratings;
+create policy spot_ratings_owner_update on public.spot_ratings
+for update to authenticated
+using (id_user = auth.uid())
+with check (
+  id_user = auth.uid()
+  and exists (
+    select 1 from public.spots s
+    where s.id = id_spot and s.id_status_verifikasi = 2
+  )
+);
 
 drop policy if exists votes_read on public.vote_tips;
 create policy votes_read on public.vote_tips
@@ -942,6 +1002,7 @@ to anon, authenticated;
 grant select, insert, update on public.spots to authenticated;
 grant select on public.spots, public.media_spot, public.cerita, public.tips_warga to anon;
 grant select, insert, update on public.media_spot, public.cerita, public.tips_warga to authenticated;
+grant select, insert, update on public.spot_ratings to authenticated;
 grant select, insert, delete on public.vote_tips to authenticated;
 grant select, insert, update, delete on public.koleksi, public.detail_koleksi to authenticated;
 grant select, insert, delete on public.bookmark to authenticated;
@@ -955,6 +1016,7 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.toggle_bookmark(uuid) to authenticated;
 grant execute on function public.toggle_vote_tips(uuid) to authenticated;
+grant execute on function public.get_spot_rating_summary(uuid) to anon, authenticated;
 grant execute on function public.add_spot_to_collection(uuid, uuid, text) to authenticated;
 grant execute on function public.record_story_view(uuid) to authenticated;
 grant execute on function public.set_spot_verification(uuid, boolean, uuid) to authenticated;
